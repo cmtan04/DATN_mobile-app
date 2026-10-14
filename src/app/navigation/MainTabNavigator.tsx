@@ -5,14 +5,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { MainTabParamList } from "./types";
 import { theme } from "@/app/theme";
 
-const Tab = createBottomTabNavigator<MainTabParamList>();
+import { HomeScreen } from "@/modules/location";
 
-const HomeTabPlaceholder: React.FC = () => (
-  <View style={styles.screenContainer}>
-    <Text style={styles.title}>Khám Phá Địa Điểm</Text>
-    <Text style={styles.subtitle}>Danh sách homestay & villa nổi bật</Text>
-  </View>
-);
+const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const MapTabPlaceholder: React.FC = () => (
   <View style={styles.screenContainer}>
@@ -67,8 +62,9 @@ export const MainTabNavigator: React.FC = () => {
     >
       <Tab.Screen
         name="HomeTab"
-        component={HomeTabPlaceholder}
+        component={HomeScreen}
         options={{
+          headerShown: false,
           title: "Khám phá",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="compass-outline" size={size} color={color} />

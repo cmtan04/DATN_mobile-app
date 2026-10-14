@@ -8,6 +8,11 @@ import { MainTabNavigator } from "./MainTabNavigator";
 import { useAuthStore } from "@/shared/stores/authStore";
 import { theme } from "@/app/theme";
 
+import {
+  LocationListScreen,
+  LocationDetailScreen,
+} from "@/modules/location";
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 // Placeholder screen component for secondary stack routes
@@ -52,13 +57,13 @@ export const RootNavigator: React.FC = () => {
         />
         <Stack.Screen
           name="LocationList"
-          component={() => <PlaceholderScreen title="Danh Sách Địa Điểm" />}
-          options={{ title: "Tìm kiếm homestay" }}
+          component={LocationListScreen}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="LocationDetail"
-          component={() => <PlaceholderScreen title="Chi Tiết Homestay" />}
-          options={{ title: "Chi tiết" }}
+          component={LocationDetailScreen}
+          options={{ headerShown: false }}
         />
         <Stack.Screen
           name="LocationBooking"
