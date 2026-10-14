@@ -5,3 +5,6 @@ export * from "./components/AuthButton";
 export * from "./components/OtpInput";
 export * from "./screens/SignInScreen";
 export * from "./screens/SignUpScreen";
+export * from "./screens/ForgotPasswordScreen";
+export * from "./screens/OtpVerifyScreen";
+export * from "./screens/ResetPasswordScreen";
