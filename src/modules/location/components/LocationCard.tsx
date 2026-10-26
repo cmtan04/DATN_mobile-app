@@ -81,7 +81,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
         <View style={styles.ratingRow}>
           <Ionicons name="star" size={14} color={theme.colors.accent} />
           <Text style={styles.ratingScore}>
-            {location.averageRating ? location.averageRating.toFixed(1) : "5.0"}
+            {location?.averageRating ? location.averageRating.toFixed(1) : "5.0"}
           </Text>
           {location.reviewCount ? (
             <Text style={styles.reviewCount}>({location.reviewCount})</Text>
