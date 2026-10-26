@@ -6,15 +6,9 @@ import { MainTabParamList } from "./types";
 import { theme } from "@/app/theme";
 
 import { HomeScreen } from "@/modules/location";
+import { MapScreen } from "@/modules/map";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
-
-const MapTabPlaceholder: React.FC = () => (
-  <View style={styles.screenContainer}>
-    <Text style={styles.title}>Bản Đồ Trực Quan</Text>
-    <Text style={styles.subtitle}>Tìm homestay xung quanh khu vực</Text>
-  </View>
-);
 
 const WishlistTabPlaceholder: React.FC = () => (
   <View style={styles.screenContainer}>
@@ -73,8 +67,9 @@ export const MainTabNavigator: React.FC = () => {
       />
       <Tab.Screen
         name="MapTab"
-        component={MapTabPlaceholder}
+        component={MapScreen}
         options={{
+          headerShown: false,
           title: "Bản đồ",
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="map-outline" size={size} color={color} />
