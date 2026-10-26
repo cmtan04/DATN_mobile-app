@@ -11,7 +11,14 @@ export type AuthStackParamList = {
 
 export type MainTabParamList = {
   HomeTab: undefined;
-  MapTab: undefined;
+  MapTab:
+    | {
+        lat?: number;
+        lng?: number;
+        title?: string;
+        locationId?: number;
+      }
+    | undefined;
   WishlistTab: undefined;
   ProfileTab: undefined;
 };

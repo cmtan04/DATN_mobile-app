@@ -219,7 +219,55 @@ export const LocationDetailScreen: React.FC<Props> = ({
           <AmenitiesGrid services={location.services} />
         </View>
 
-        {/* 6. Related Locations */}
+        {/* 6. Location Map Preview Card */}
+        {location.address && (
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionHeader}>Vị trí trên bản đồ</Text>
+            <View style={styles.mapPreviewCard}>
+              <View style={styles.mapPinCircle}>
+                <Ionicons
+                  name="map"
+                  size={22}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <View style={styles.mapPreviewInfo}>
+                <Text style={styles.mapPreviewAddress} numberOfLines={2}>
+                  {location.address.fullAddress}
+                </Text>
+                {location.address.lat && location.address.lng ? (
+                  <Text style={styles.mapPreviewCoords}>
+                    Tọa độ: {Number(location.address.lat).toFixed(4)},{" "}
+                    {Number(location.address.lng).toFixed(4)}
+                  </Text>
+                ) : null}
+              </View>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() =>
+                  navigation.navigate("MainTabs", {
+                    screen: "MapTab",
+                    params: {
+                      lat: location.address?.lat
+                        ? Number(location.address.lat)
+                        : undefined,
+                      lng: location.address?.lng
+                        ? Number(location.address.lng)
+                        : undefined,
+                      title: location.name,
+                      locationId: location.id,
+                    },
+                  })
+                }
+                style={styles.openMapButton}
+              >
+                <Text style={styles.openMapButtonText}>Xem bản đồ</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* 7. Related Locations */}
         {relatedList.length > 0 && (
           <View style={styles.relatedSection}>
             <Text style={styles.sectionHeader}>Chỗ ở tương tự</Text>
@@ -450,6 +498,50 @@ const styles = StyleSheet.create({
   },
   relatedCard: {
     width: 220,
+  },
+  mapPreviewCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: theme.colors.background,
+    padding: 12,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  mapPinCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: theme.colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  mapPreviewInfo: {
+    flex: 1,
+    marginRight: 10,
+  },
+  mapPreviewAddress: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: theme.colors.foreground,
+    lineHeight: 18,
+  },
+  mapPreviewCoords: {
+    fontSize: 11,
+    color: theme.colors.mutedForeground,
+    marginTop: 2,
+  },
+  openMapButton: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: theme.radius.sm,
+  },
+  openMapButtonText: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "700",
   },
   stickyFooter: {
     position: "absolute",
