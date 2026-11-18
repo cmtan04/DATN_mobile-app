@@ -12,16 +12,21 @@ import {
   LocationListScreen,
   LocationDetailScreen,
 } from "@/modules/location";
+import { LocationBookingScreen } from "@/modules/booking";
+import {
+  PaymentQRCodeScreen,
+  PaymentResultScreen,
+} from "@/modules/payment";
+import {
+  MyBookingsScreen,
+  EditProfileScreen,
+  ChangePasswordScreen,
+  NotificationsScreen,
+  OwnerRequestScreen,
+} from "@/modules/user";
+import { SupportScreen } from "@/modules/support";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-
-// Placeholder screen component for secondary stack routes
-const PlaceholderScreen: React.FC<{ title: string }> = ({ title }) => (
-  <View style={styles.centerContainer}>
-    <Text style={styles.screenTitle}>{title}</Text>
-    <Text style={styles.screenSubtitle}>Tính năng đang trong lộ trình hoàn thiện</Text>
-  </View>
-);
 
 export const RootNavigator: React.FC = () => {
   const { isLoading } = useAuthStore();
@@ -67,47 +72,47 @@ export const RootNavigator: React.FC = () => {
         />
         <Stack.Screen
           name="LocationBooking"
-          component={() => <PlaceholderScreen title="Đặt Phòng" />}
+          component={LocationBookingScreen}
           options={{ title: "Xác nhận đặt phòng" }}
         />
         <Stack.Screen
           name="PaymentQRCode"
-          component={() => <PlaceholderScreen title="Thanh Toán VietQR" />}
+          component={PaymentQRCodeScreen}
           options={{ title: "Quét mã thanh toán" }}
         />
         <Stack.Screen
           name="PaymentResult"
-          component={() => <PlaceholderScreen title="Kết Quả Giao Dịch" />}
-          options={{ title: "Kết quả đặt phòng" }}
+          component={PaymentResultScreen}
+          options={{ title: "Kết quả đặt phòng", headerBackVisible: false }}
         />
         <Stack.Screen
           name="MyBookings"
-          component={() => <PlaceholderScreen title="Đơn Đặt Của Tôi" />}
+          component={MyBookingsScreen}
           options={{ title: "Lịch sử đặt phòng" }}
         />
         <Stack.Screen
           name="EditProfile"
-          component={() => <PlaceholderScreen title="Cập Nhật Thông Tin" />}
+          component={EditProfileScreen}
           options={{ title: "Chỉnh sửa hồ sơ" }}
         />
         <Stack.Screen
           name="ChangePassword"
-          component={() => <PlaceholderScreen title="Đổi Mật Khẩu" />}
+          component={ChangePasswordScreen}
           options={{ title: "Đổi mật khẩu" }}
         />
         <Stack.Screen
           name="Notifications"
-          component={() => <PlaceholderScreen title="Thông Báo" />}
+          component={NotificationsScreen}
           options={{ title: "Thông báo cá nhân" }}
         />
         <Stack.Screen
           name="Support"
-          component={() => <PlaceholderScreen title="Trung Tâm Trợ Giúp" />}
+          component={SupportScreen}
           options={{ title: "Hỗ trợ khách hàng" }}
         />
         <Stack.Screen
           name="OwnerRequest"
-          component={() => <PlaceholderScreen title="Đăng Ký Chủ Nhà" />}
+          component={OwnerRequestScreen}
           options={{ title: "Trở thành chủ nhà" }}
         />
       </Stack.Navigator>
@@ -126,22 +131,5 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.mutedForeground,
     marginTop: theme.spacing.md,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: theme.colors.background,
-    padding: theme.spacing.lg,
-  },
-  screenTitle: {
-    ...theme.typography.h2,
-    color: theme.colors.foreground,
-    marginBottom: theme.spacing.xs,
-  },
-  screenSubtitle: {
-    ...theme.typography.body,
-    color: theme.colors.mutedForeground,
-    textAlign: "center",
   },
 });

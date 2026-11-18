@@ -1,0 +1,153 @@
+import React, { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { RootStackParamList } from "@/app/navigation/types";
+import { theme } from "@/app/theme";
+import { useChangePassword } from "../hooks/useUserQueries";
+
+type Props = NativeStackScreenProps<RootStackParamList, "ChangePassword">;
+
+export const ChangePasswordScreen: React.FC<Props> = ({ navigation }) => {
+  const changePassword = useChangePassword();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const handleSubmit = async () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      Alert.alert("Thiếu thông tin", "Vui lòng nhập đầy đủ các trường.");
+      return;
+    }
+    if (newPassword.length < 6) {
+      Alert.alert("Mật khẩu yếu", "Mật khẩu mới phải có ít nhất 6 ký tự.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert("Không khớp", "Xác nhận mật khẩu mới không trùng khớp.");
+      return;
+    }
+
+    try {
+      await changePassword.mutateAsync({ currentPassword, newPassword });
+      Alert.alert("Thành công", "Đổi mật khẩu thành công.", [
+        { text: "OK", onPress: () => navigation.goBack() },
+      ]);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "Mật khẩu hiện tại không đúng hoặc có lỗi xảy ra.";
+      Alert.alert("Đổi mật khẩu thất bại", msg);
+    }
+  };
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+    >
+      <View style={styles.card}>
+        <Text style={styles.label}>Mật khẩu hiện tại</Text>
+        <TextInput
+          style={styles.input}
+          value={currentPassword}
+          onChangeText={setCurrentPassword}
+          secureTextEntry
+          placeholder="Nhập mật khẩu hiện tại"
+          placeholderTextColor={theme.colors.mutedForeground}
+        />
+
+        <Text style={styles.label}>Mật khẩu mới</Text>
+        <TextInput
+          style={styles.input}
+          value={newPassword}
+          onChangeText={setNewPassword}
+          secureTextEntry
+          placeholder="Tối thiểu 6 ký tự"
+          placeholderTextColor={theme.colors.mutedForeground}
+        />
+
+        <Text style={styles.label}>Xác nhận mật khẩu mới</Text>
+        <TextInput
+          style={styles.input}
+          value={confirmPassword}
+          onChangeText={setConfirmPassword}
+          secureTextEntry
+          placeholder="Nhập lại mật khẩu mới"
+          placeholderTextColor={theme.colors.mutedForeground}
+        />
+      </View>
+
+      <TouchableOpacity
+        style={[
+          styles.submitBtn,
+          changePassword.isPending && styles.btnDisabled,
+        ]}
+        disabled={changePassword.isPending}
+        onPress={handleSubmit}
+      >
+        {changePassword.isPending ? (
+          <ActivityIndicator color={theme.colors.surface} />
+        ) : (
+          <Text style={styles.submitBtnText}>Cập nhật mật khẩu</Text>
+        )}
+      </TouchableOpacity>
+    </ScrollView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  content: {
+    padding: theme.spacing.lg,
+    gap: theme.spacing.lg,
+  },
+  card: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
+    ...theme.shadows.card,
+  },
+  label: {
+    ...theme.typography.body,
+    color: theme.colors.foreground,
+    fontWeight: "600",
+    marginBottom: 6,
+    marginTop: theme.spacing.md,
+  },
+  input: {
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 12,
+    ...theme.typography.body,
+    color: theme.colors.foreground,
+  },
+  submitBtn: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.radius.md,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  btnDisabled: {
+    opacity: 0.5,
+  },
+  submitBtnText: {
+    ...theme.typography.bodyLarge,
+    color: theme.colors.surface,
+    fontWeight: "700",
+  },
+});
