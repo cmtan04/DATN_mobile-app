@@ -1,0 +1,521 @@
+import React, { useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Ionicons } from "@expo/vector-icons";
+import { RootStackParamList } from "@/app/navigation/types";
+import { theme } from "@/app/theme";
+import { useAuthStore } from "@/shared/stores/authStore";
+import { useLocationDetailQuery } from "@/modules/location/hooks/useLocationQueries";
+import { paymentService } from "@/modules/payment/services/paymentService";
+import { DateRangeModal } from "../components/DateRangeModal";
+import {
+  useAvailableRooms,
+  useCreateBooking,
+} from "../hooks/useBookingQueries";
+import {
+  addDays,
+  calculateNights,
+  calculateTotalAmount,
+  formatDateDisplay,
+  formatVnd,
+  toApiDateString,
+} from "../utils/bookingUtils";
+
+type Props = NativeStackScreenProps<RootStackParamList, "LocationBooking">;
+
+export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) => {
+  const { locationId } = route.params;
+  const { user, isAuthenticated } = useAuthStore();
+
+  const [startDate, setStartDate] = useState<string>(() =>
+    toApiDateString(addDays(new Date(), 1))
+  );
+  const [endDate, setEndDate] = useState<string>(() =>
+    toApiDateString(addDays(new Date(), 2))
+  );
+  const [roomNumber, setRoomNumber] = useState<number>(1);
+  const [note, setNote] = useState<string>("");
+  const [dateModalVisible, setDateModalVisible] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { data: location, isLoading: isLoadingLocation } =
+    useLocationDetailQuery(locationId);
+
+  const {
+    data: availability,
+    isLoading: isCheckingRooms,
+  } = useAvailableRooms({ locationId, startDate, endDate });
+
+  const createBookingMutation = useCreateBooking();
+
+  const availableRooms = availability?.availableRooms ?? 0;
+  const nights = useMemo(
+    () => calculateNights(startDate, endDate),
+    [startDate, endDate]
+  );
+
+  const totalAmount = useMemo(
+    () => calculateTotalAmount(location?.price ?? 0, nights, roomNumber),
+    [location?.price, nights, roomNumber]
+  );
+
+  const handleConfirmBooking = async () => {
+    if (!isAuthenticated) {
+      Alert.alert(
+        "Yêu cầu đăng nhập",
+        "Vui lòng đăng nhập để tiến hành đặt phòng và thanh toán.",
+        [
+          { text: "Hủy", style: "cancel" },
+          {
+            text: "Đăng nhập",
+            onPress: () =>
+              navigation.navigate("Auth", { screen: "SignIn" }),
+          },
+        ]
+      );
+      return;
+    }
+
+    if (availableRooms < roomNumber) {
+      Alert.alert("Hết phòng", "Số lượng phòng trống không đủ cho ngày đã chọn.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const booking = await createBookingMutation.mutateAsync({
+        locationId,
+        startDate,
+        endDate,
+        roomNumber,
+        totalAmount,
+        currency: "VND",
+      });
+
+      const checkout = await paymentService.checkoutPayment({
+        bookingCode: booking.bookingCode,
+        note: note.trim() || undefined,
+      });
+
+      navigation.replace("PaymentQRCode", {
+        qrCode: checkout.qrCode,
+        orderCode: checkout.orderCode,
+        bookingCode: booking.bookingCode,
+        amount: checkout.ammount || totalAmount,
+        currency: booking.currency || "VND",
+        locationId,
+        accountName: checkout.accountName,
+        accountNumber: checkout.accountNumber,
+        bankName: checkout.bankName,
+        description: checkout.description,
+      });
+    } catch (error: unknown) {
+      const message =
+        (error as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "Không thể tạo đơn đặt phòng. Vui lòng thử lại.";
+      Alert.alert("Đặt phòng thất bại", message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isLoadingLocation) {
+    return (
+      <View style={styles.centerBox}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
+    );
+  }
+
+  const thumbnailUrl =
+    location?.media?.[0]?.url || "https://via.placeholder.com/300x200";
+
+  return (
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Location Summary */}
+        <View style={styles.card}>
+          <View style={styles.locationRow}>
+            <Image source={{ uri: thumbnailUrl }} style={styles.thumb} />
+            <View style={styles.locationInfo}>
+              <Text style={styles.locationName} numberOfLines={2}>
+                {location?.name}
+              </Text>
+              <Text style={styles.locationAddress} numberOfLines={2}>
+                {location?.address?.fullAddress}
+              </Text>
+              <Text style={styles.locationPrice}>
+                {formatVnd(location?.price ?? 0)} / {location?.priceUnit || "đêm"}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Date Picker Card */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Thời gian lưu trú</Text>
+          <TouchableOpacity
+            style={styles.dateBox}
+            onPress={() => setDateModalVisible(true)}
+          >
+            <View style={styles.dateCol}>
+              <Text style={styles.dateLabel}>Nhận phòng</Text>
+              <Text style={styles.dateValue}>{formatDateDisplay(startDate)}</Text>
+            </View>
+            <View style={styles.nightBadge}>
+              <Text style={styles.nightBadgeText}>{nights} đêm</Text>
+            </View>
+            <View style={styles.dateCol}>
+              <Text style={styles.dateLabel}>Trả phòng</Text>
+              <Text style={styles.dateValue}>{formatDateDisplay(endDate)}</Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Room Quantity & Availability */}
+        <View style={styles.card}>
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={styles.sectionTitle}>Số lượng phòng / căn</Text>
+              {isCheckingRooms ? (
+                <Text style={styles.availabilityText}>Đang kiểm tra phòng trống...</Text>
+              ) : (
+                <Text
+                  style={[
+                    styles.availabilityText,
+                    availableRooms === 0 && { color: theme.colors.danger },
+                  ]}
+                >
+                  Còn {availableRooms} phòng trống
+                </Text>
+              )}
+            </View>
+            <View style={styles.stepper}>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                disabled={roomNumber <= 1}
+                onPress={() => setRoomNumber((n) => Math.max(1, n - 1))}
+              >
+                <Ionicons name="remove" size={18} color={theme.colors.foreground} />
+              </TouchableOpacity>
+              <Text style={styles.stepValue}>{roomNumber}</Text>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                disabled={roomNumber >= Math.max(1, availableRooms)}
+                onPress={() =>
+                  setRoomNumber((n) => Math.min(Math.max(1, availableRooms), n + 1))
+                }
+              >
+                <Ionicons name="add" size={18} color={theme.colors.foreground} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        {/* Guest Information */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Thông tin khách lưu trú</Text>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Họ tên</Text>
+            <Text style={styles.infoValue}>
+              {user?.profile?.fullName || "Chưa đăng nhập"}
+            </Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Số điện thoại</Text>
+            <Text style={styles.infoValue}>
+              {user?.profile?.phoneNumber || "--"}
+            </Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Email</Text>
+            <Text style={styles.infoValue}>{user?.email || "--"}</Text>
+          </View>
+
+          <Text style={[styles.infoLabel, { marginTop: theme.spacing.md }]}>
+            Ghi chú cho chủ nhà (tùy chọn)
+          </Text>
+          <TextInput
+            style={styles.noteInput}
+            placeholder="Ví dụ: Check-in muộn lúc 19h..."
+            placeholderTextColor={theme.colors.mutedForeground}
+            value={note}
+            onChangeText={setNote}
+            multiline
+            numberOfLines={3}
+          />
+        </View>
+
+        {/* Price Breakdown */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Chi tiết thanh toán</Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>
+              {formatVnd(location?.price ?? 0)} x {nights} đêm x {roomNumber} phòng
+            </Text>
+            <Text style={styles.priceVal}>{formatVnd(totalAmount)}</Text>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.priceRow}>
+            <Text style={styles.totalLabel}>Tổng thanh toán</Text>
+            <Text style={styles.totalValue}>{formatVnd(totalAmount)}</Text>
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Sticky Footer */}
+      <View style={styles.footer}>
+        <View>
+          <Text style={styles.footerLabel}>Tổng cộng</Text>
+          <Text style={styles.footerPrice}>{formatVnd(totalAmount)}</Text>
+        </View>
+        <TouchableOpacity
+          style={[
+            styles.payBtn,
+            (isSubmitting || availableRooms === 0) && styles.payBtnDisabled,
+          ]}
+          disabled={isSubmitting || availableRooms === 0}
+          onPress={handleConfirmBooking}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator color={theme.colors.surface} />
+          ) : (
+            <Text style={styles.payBtnText}>Tiến hành thanh toán</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      <DateRangeModal
+        visible={dateModalVisible}
+        initialStartDate={startDate}
+        initialEndDate={endDate}
+        onClose={() => setDateModalVisible(false)}
+        onConfirm={(s, e) => {
+          setStartDate(s);
+          setEndDate(e);
+          setRoomNumber(1);
+        }}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
+  centerBox: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: theme.colors.background,
+  },
+  scrollContent: {
+    padding: theme.spacing.lg,
+    paddingBottom: 110,
+    gap: theme.spacing.md,
+  },
+  card: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
+    ...theme.shadows.card,
+  },
+  locationRow: {
+    flexDirection: "row",
+    gap: theme.spacing.md,
+  },
+  thumb: {
+    width: 84,
+    height: 84,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.muted,
+  },
+  locationInfo: {
+    flex: 1,
+    justifyContent: "space-between",
+  },
+  locationName: {
+    ...theme.typography.h3,
+    color: theme.colors.foreground,
+  },
+  locationAddress: {
+    ...theme.typography.caption,
+    color: theme.colors.mutedForeground,
+  },
+  locationPrice: {
+    ...theme.typography.bodyLarge,
+    color: theme.colors.primary,
+    fontWeight: "700",
+  },
+  sectionTitle: {
+    ...theme.typography.h3,
+    color: theme.colors.foreground,
+    marginBottom: theme.spacing.sm,
+  },
+  dateBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  dateCol: {
+    flex: 1,
+  },
+  dateLabel: {
+    ...theme.typography.caption,
+    color: theme.colors.mutedForeground,
+  },
+  dateValue: {
+    ...theme.typography.bodyLarge,
+    color: theme.colors.foreground,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  nightBadge: {
+    backgroundColor: theme.colors.secondary,
+    paddingHorizontal: theme.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: theme.radius.full,
+    marginHorizontal: theme.spacing.sm,
+  },
+  nightBadgeText: {
+    ...theme.typography.caption,
+    color: theme.colors.primary,
+    fontWeight: "700",
+  },
+  rowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  availabilityText: {
+    ...theme.typography.caption,
+    color: theme.colors.success,
+    fontWeight: "600",
+  },
+  stepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing.md,
+  },
+  stepBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: theme.radius.full,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: theme.colors.background,
+  },
+  stepValue: {
+    ...theme.typography.h3,
+    color: theme.colors.foreground,
+    minWidth: 20,
+    textAlign: "center",
+  },
+  infoRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+  },
+  infoLabel: {
+    ...theme.typography.body,
+    color: theme.colors.mutedForeground,
+  },
+  infoValue: {
+    ...theme.typography.body,
+    color: theme.colors.foreground,
+    fontWeight: "600",
+  },
+  noteInput: {
+    marginTop: theme.spacing.xs,
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    padding: theme.spacing.md,
+    ...theme.typography.body,
+    color: theme.colors.foreground,
+    minHeight: 72,
+    textAlignVertical: "top",
+  },
+  priceRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  priceLabel: {
+    ...theme.typography.body,
+    color: theme.colors.mutedForeground,
+  },
+  priceVal: {
+    ...theme.typography.body,
+    color: theme.colors.foreground,
+    fontWeight: "600",
+  },
+  divider: {
+    height: 1,
+    backgroundColor: theme.colors.border,
+    marginVertical: theme.spacing.md,
+  },
+  totalLabel: {
+    ...theme.typography.h3,
+    color: theme.colors.foreground,
+  },
+  totalValue: {
+    ...theme.typography.h2,
+    color: theme.colors.primary,
+  },
+  footer: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: theme.colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    padding: theme.spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  footerLabel: {
+    ...theme.typography.caption,
+    color: theme.colors.mutedForeground,
+  },
+  footerPrice: {
+    ...theme.typography.h2,
+    color: theme.colors.primary,
+  },
+  payBtn: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing.xl,
+    paddingVertical: 14,
+    borderRadius: theme.radius.md,
+  },
+  payBtnDisabled: {
+    opacity: 0.5,
+  },
+  payBtnText: {
+    ...theme.typography.bodyLarge,
+    color: theme.colors.surface,
+    fontWeight: "700",
+  },
+});
