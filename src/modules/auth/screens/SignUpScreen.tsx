@@ -12,6 +12,12 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import {
+  isValidEmail,
+  isValidPassword,
+  isValidPhoneNumber,
+} from "@/shared/utils/authValidation";
 import { AuthInput } from "../components/AuthInput";
 import { AuthButton } from "../components/AuthButton";
 import { useRegisterMutation } from "../hooks/useAuthMutations";
@@ -35,28 +41,31 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
     const newErrors: Record<string, string> = {};
     setGeneralError("");
 
-    if (!fullName.trim()) {
+    const trimmedFullName = fullName.trim();
+    if (!trimmedFullName) {
       newErrors.fullName = "Vui lòng nhập họ và tên";
+    } else if (trimmedFullName.length > 255) {
+      newErrors.fullName = "Họ và tên tối đa 255 ký tự";
     }
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
       newErrors.email = "Vui lòng nhập địa chỉ email";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    } else if (!isValidEmail(trimmedEmail)) {
       newErrors.email = "Địa chỉ email không đúng định dạng";
     }
 
     const trimmedPhone = phoneNumber.trim();
     if (!trimmedPhone) {
       newErrors.phoneNumber = "Vui lòng nhập số điện thoại";
-    } else if (!/^(0[3|5|7|8|9])[0-9]{8}$/.test(trimmedPhone)) {
-      newErrors.phoneNumber = "Số điện thoại không hợp lệ (gồm 10 chữ số)";
+    } else if (!isValidPhoneNumber(trimmedPhone)) {
+      newErrors.phoneNumber = "Số điện thoại Việt Nam không hợp lệ (bắt đầu bằng 0 hoặc +84)";
     }
 
     if (!password) {
       newErrors.password = "Vui lòng nhập mật khẩu";
-    } else if (password.length < 6) {
-      newErrors.password = "Mật khẩu phải chứa ít nhất 6 ký tự";
+    } else if (!isValidPassword(password)) {
+      newErrors.password = "Mật khẩu phải dài 6–255 ký tự, gồm ít nhất 1 chữ cái và 1 chữ số";
     }
 
     if (!confirmPassword) {
@@ -76,26 +85,27 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
   const handleSignUp = () => {
     if (!validate()) return;
 
+    const trimmedEmail = email.trim();
     registerMutation.mutate(
       {
         fullName: fullName.trim(),
-        email: email.trim(),
+        email: trimmedEmail,
         phoneNumber: phoneNumber.trim(),
         password,
       },
       {
         onSuccess: () => {
-          if (navigation.canGoBack()) {
-            navigation.goBack();
-          }
+          navigation.navigate("OtpVerify", {
+            email: trimmedEmail,
+            purpose: "REG",
+          });
         },
-        onError: (error: any) => {
-          const apiMessage =
-            error?.response?.data?.message ||
-            error?.message ||
-            "Đăng ký thất bại. Vui lòng thử lại.";
+        onError: (error: unknown) => {
           setGeneralError(
-            Array.isArray(apiMessage) ? apiMessage.join(", ") : apiMessage
+            extractApiErrorMessage(
+              error,
+              "Đăng ký thất bại. Vui lòng thử lại."
+            )
           );
         },
       }
@@ -242,6 +252,16 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
             <Text style={styles.signInLink}> Đăng nhập</Text>
           </TouchableOpacity>
         </View>
+
+        <View style={styles.ownerFooter}>
+          <Text style={styles.footerText}>Bạn muốn kinh doanh homestay?</Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate("OwnerRegister")}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.ownerLink}> Đăng ký Chủ nhà</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -333,6 +353,17 @@ const styles = StyleSheet.create({
   signInLink: {
     ...theme.typography.body,
     color: theme.colors.primary,
+    fontWeight: "700",
+  },
+  ownerFooter: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: theme.spacing.sm,
+  },
+  ownerLink: {
+    ...theme.typography.caption,
+    color: theme.colors.accent,
     fontWeight: "700",
   },
 });

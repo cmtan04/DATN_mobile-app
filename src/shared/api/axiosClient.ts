@@ -53,14 +53,17 @@ axiosClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // Skip auth endpoints to avoid infinite loop
-    if (originalRequest.url?.includes("/auth/")) {
+    // Skip auth and OTP endpoints to avoid infinite loop
+    if (
+      originalRequest.url?.includes("/auth/") ||
+      originalRequest.url?.includes("/otp/")
+    ) {
       return Promise.reject(error);
     }
 
     const refreshToken = await secureStorage.getRefreshToken();
     if (!refreshToken) {
-      await secureStorage.clearTokens();
+      await secureStorage.clearAllSessionData();
       sessionExpiredHandler?.();
       return Promise.reject(error);
     }
@@ -103,7 +106,7 @@ axiosClient.interceptors.response.use(
       pendingRequests.forEach(({ reject }) => reject(refreshErr));
       pendingRequests = [];
 
-      await secureStorage.clearTokens();
+      await secureStorage.clearAllSessionData();
       sessionExpiredHandler?.();
       return Promise.reject(refreshErr);
     } finally {

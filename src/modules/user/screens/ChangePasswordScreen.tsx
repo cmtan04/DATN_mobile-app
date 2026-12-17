@@ -12,6 +12,8 @@ import {
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { isValidPassword } from "@/shared/utils/authValidation";
 import { useChangePassword } from "../hooks/useUserQueries";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ChangePassword">;
@@ -27,8 +29,11 @@ export const ChangePasswordScreen: React.FC<Props> = ({ navigation }) => {
       Alert.alert("Thiếu thông tin", "Vui lòng nhập đầy đủ các trường.");
       return;
     }
-    if (newPassword.length < 6) {
-      Alert.alert("Mật khẩu yếu", "Mật khẩu mới phải có ít nhất 6 ký tự.");
+    if (!isValidPassword(newPassword)) {
+      Alert.alert(
+        "Mật khẩu yếu",
+        "Mật khẩu mới phải dài 6–255 ký tự, gồm ít nhất 1 chữ cái và 1 chữ số."
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -37,15 +42,25 @@ export const ChangePasswordScreen: React.FC<Props> = ({ navigation }) => {
     }
 
     try {
-      await changePassword.mutateAsync({ currentPassword, newPassword });
+      await changePassword.mutateAsync({
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
       Alert.alert("Thành công", "Đổi mật khẩu thành công.", [
         { text: "OK", onPress: () => navigation.goBack() },
       ]);
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Mật khẩu hiện tại không đúng hoặc có lỗi xảy ra.";
-      Alert.alert("Đổi mật khẩu thất bại", msg);
+      Alert.alert(
+        "Đổi mật khẩu thất bại",
+        extractApiErrorMessage(
+          err,
+          "Mật khẩu hiện tại không đúng hoặc có lỗi xảy ra."
+        )
+      );
     }
   };
 

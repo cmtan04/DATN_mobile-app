@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -12,19 +12,27 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { isValidEmail } from "@/shared/utils/authValidation";
 import { AuthInput } from "../components/AuthInput";
 import { AuthButton } from "../components/AuthButton";
 import { useLoginMutation } from "../hooks/useAuthMutations";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "SignIn">;
 
-export const SignInScreen: React.FC<Props> = ({ navigation }) => {
-  const [email, setEmail] = useState("");
+export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
+  const [email, setEmail] = useState(route?.params?.email || "");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [generalError, setGeneralError] = useState("");
+
+  useEffect(() => {
+    if (route?.params?.email) {
+      setEmail(route.params.email);
+    }
+  }, [route?.params?.email]);
 
   const loginMutation = useLoginMutation();
 
@@ -38,7 +46,7 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
     if (!trimmedEmail) {
       setEmailError("Vui lòng nhập địa chỉ email");
       isValid = false;
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    } else if (!isValidEmail(trimmedEmail)) {
       setEmailError("Địa chỉ email không đúng định dạng");
       isValid = false;
     }
@@ -46,8 +54,8 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
     if (!password) {
       setPasswordError("Vui lòng nhập mật khẩu");
       isValid = false;
-    } else if (password.length < 6) {
-      setPasswordError("Mật khẩu phải chứa ít nhất 6 ký tự");
+    } else if (password.length < 6 || password.length > 255) {
+      setPasswordError("Mật khẩu phải từ 6 đến 255 ký tự");
       isValid = false;
     }
 
@@ -62,6 +70,7 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
         email: email.trim(),
         password,
         rememberMe,
+        audience: "client",
       },
       {
         onSuccess: () => {
@@ -69,18 +78,24 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
             navigation.goBack();
           }
         },
-        onError: (error: any) => {
-          const apiMessage =
-            error?.response?.data?.message ||
-            error?.message ||
-            "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.";
+        onError: (error: unknown) => {
           setGeneralError(
-            Array.isArray(apiMessage) ? apiMessage.join(", ") : apiMessage
+            extractApiErrorMessage(
+              error,
+              "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin."
+            )
           );
         },
       }
     );
   };
+
+  const showVerifyShortcut =
+    Boolean(generalError) &&
+    /xác thực|chưa xác nhận|unverified|not verified|verify/i.test(
+      generalError
+    ) &&
+    isValidEmail(email);
 
   return (
     <KeyboardAvoidingView
@@ -110,7 +125,25 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
               color={theme.colors.danger}
               style={styles.errorIcon}
             />
-            <Text style={styles.errorBannerText}>{generalError}</Text>
+            <View style={styles.errorContent}>
+              <Text style={styles.errorBannerText}>{generalError}</Text>
+              {showVerifyShortcut && (
+                <TouchableOpacity
+                  onPress={() =>
+                    navigation.navigate("OtpVerify", {
+                      email: email.trim(),
+                      purpose: "REG",
+                      autoSend: true,
+                    })
+                  }
+                  style={styles.verifyShortcutBtn}
+                >
+                  <Text style={styles.verifyShortcutText}>
+                    Xác thực email ngay
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         )}
 
@@ -187,6 +220,16 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
             <Text style={styles.signUpLink}> Đăng ký ngay</Text>
           </TouchableOpacity>
         </View>
+
+        <View style={styles.ownerFooter}>
+          <Text style={styles.footerText}>Bạn là đối tác?</Text>
+          <TouchableOpacity
+            onPress={() => navigation.navigate("OwnerRegister")}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.ownerLink}> Đăng ký Chủ nhà ngay</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -242,11 +285,23 @@ const styles = StyleSheet.create({
   errorIcon: {
     marginRight: theme.spacing.sm,
   },
+  errorContent: {
+    flex: 1,
+  },
   errorBannerText: {
     ...theme.typography.caption,
     color: theme.colors.danger,
-    flex: 1,
     fontWeight: "500",
+  },
+  verifyShortcutBtn: {
+    marginTop: 6,
+    alignSelf: "flex-start",
+  },
+  verifyShortcutText: {
+    ...theme.typography.caption,
+    color: theme.colors.primary,
+    fontWeight: "700",
+    textDecorationLine: "underline",
   },
   formContainer: {
     width: "100%",
@@ -287,6 +342,17 @@ const styles = StyleSheet.create({
   signUpLink: {
     ...theme.typography.body,
     color: theme.colors.accent,
+    fontWeight: "700",
+  },
+  ownerFooter: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: theme.spacing.sm,
+  },
+  ownerLink: {
+    ...theme.typography.caption,
+    color: theme.colors.primary,
     fontWeight: "700",
   },
 });

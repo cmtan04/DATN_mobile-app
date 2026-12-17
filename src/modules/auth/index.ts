@@ -8,3 +8,4 @@ export * from "./screens/SignUpScreen";
 export * from "./screens/ForgotPasswordScreen";
 export * from "./screens/OtpVerifyScreen";
 export * from "./screens/ResetPasswordScreen";
+export * from "./screens/OwnerRegisterScreen";

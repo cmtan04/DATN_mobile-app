@@ -65,6 +65,7 @@ export const OtpInput: React.FC<OtpInputProps> = ({
         return (
           <TextInput
             key={index}
+            testID={`otp-input-${index}`}
             ref={(ref) => {
               inputRefs.current[index] = ref;
             }}

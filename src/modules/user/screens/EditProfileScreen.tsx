@@ -16,6 +16,11 @@ import * as ImagePicker from "expo-image-picker";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { useAuthStore } from "@/shared/stores/authStore";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import {
+  isValidHttpUrl,
+  isValidPhoneNumber,
+} from "@/shared/utils/authValidation";
 import { useUpdateProfile } from "../hooks/useUserQueries";
 import { userService } from "../services/userService";
 
@@ -56,12 +61,13 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const uploadedUrl = await userService.uploadAvatarToCloudinary(
         asset.uri,
-        asset.mimeType || "image/jpeg"
+        asset.mimeType,
+        asset.fileSize,
+        asset.fileName
       );
       setAvatarUrl(uploadedUrl);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Không thể tải ảnh lên.";
+      const msg = extractApiErrorMessage(err, "Không thể tải ảnh lên.");
       Alert.alert("Upload thất bại", msg);
     } finally {
       setIsUploading(false);
@@ -69,25 +75,58 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleSave = async () => {
-    if (!fullName.trim()) {
-      Alert.alert("Thiếu thông tin", "Họ tên không được để trống.");
+    const trimmedName = fullName.trim();
+    const trimmedPhone = phoneNumber.trim();
+    const trimmedAvatar = avatarUrl.trim();
+
+    if (!trimmedName || trimmedName.length > 255) {
+      Alert.alert("Thiếu thông tin", "Họ tên phải từ 1 đến 255 ký tự.");
+      return;
+    }
+
+    if (trimmedPhone && !isValidPhoneNumber(trimmedPhone)) {
+      Alert.alert(
+        "Số điện thoại không hợp lệ",
+        "Số điện thoại phải bắt đầu bằng 0 hoặc +84 và gồm 9–11 chữ số."
+      );
+      return;
+    }
+
+    if (trimmedAvatar && !isValidHttpUrl(trimmedAvatar)) {
+      Alert.alert(
+        "URL ảnh không hợp lệ",
+        "Ảnh đại diện phải là đường dẫn HTTP(S) hợp lệ."
+      );
+      return;
+    }
+
+    const initialName = (user?.profile?.fullName || "").trim();
+    const initialPhone = (user?.profile?.phoneNumber || "").trim();
+    const initialAvatar = (user?.profile?.avatarUrl || "").trim();
+
+    if (
+      trimmedName === initialName &&
+      trimmedPhone === initialPhone &&
+      trimmedAvatar === initialAvatar
+    ) {
+      navigation.goBack();
       return;
     }
 
     try {
       await updateProfile.mutateAsync({
-        fullName: fullName.trim(),
-        phoneNumber: phoneNumber.trim() || undefined,
-        avatarUrl: avatarUrl || undefined,
+        fullName: trimmedName,
+        phoneNumber: trimmedPhone || undefined,
+        avatarUrl: trimmedAvatar || undefined,
       });
       Alert.alert("Thành công", "Cập nhật thông tin cá nhân thành công.", [
         { text: "OK", onPress: () => navigation.goBack() },
       ]);
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Không thể cập nhật hồ sơ.";
-      Alert.alert("Lỗi", msg);
+      Alert.alert(
+        "Lỗi",
+        extractApiErrorMessage(err, "Không thể cập nhật hồ sơ.")
+      );
     }
   };
 
@@ -100,6 +139,7 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
     >
       <View style={styles.avatarSection}>
         <TouchableOpacity
+          testID="avatar-picker-btn"
           onPress={handlePickAvatar}
           disabled={isUploading}
           style={styles.avatarWrapper}

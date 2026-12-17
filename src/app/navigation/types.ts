@@ -6,11 +6,12 @@ import {
 } from "@/shared/types";
 
 export type AuthStackParamList = {
-  SignIn: undefined;
+  SignIn: { email?: string } | undefined;
   SignUp: undefined;
   ForgotPassword: { email?: string } | undefined;
-  OtpVerify: { email: string };
+  OtpVerify: { email: string; purpose: "REG" | "RESET"; autoSend?: boolean };
   ResetPassword: { resetToken: string; email: string };
+  OwnerRegister: undefined;
 };
 
 export type MainTabParamList = {

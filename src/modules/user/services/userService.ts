@@ -1,20 +1,12 @@
 import { axiosClient } from "@/shared/api/axiosClient";
+import { uploadImageToCloudinary } from "@/shared/services/mediaUpload";
 import {
   ChangePasswordPayload,
   NotificationItem,
+  OwnerRequestPayload,
   UpdateCurrentUserPayload,
   User,
 } from "@/shared/types";
-
-interface UploadSignatureResponse {
-  cloudName: string;
-  apiKey: string;
-  timestamp: number;
-  signature: string;
-  folder: string;
-  resourceType: "image" | "video";
-  uploadUrl: string;
-}
 
 export const userService = {
   getMe: async (): Promise<User> => {
@@ -37,12 +29,11 @@ export const userService = {
     return response.data;
   },
 
-  submitOwnerRequest: async (): Promise<{
-    id?: number;
-    ownerRequestStatus?: number;
-    message?: string;
-  }> => {
-    const response = await axiosClient.post("/users/me/owner-request");
+  submitOwnerRequest: async (payload: OwnerRequestPayload): Promise<User> => {
+    const response = await axiosClient.post<User>(
+      "/users/me/owner-request",
+      payload
+    );
     return response.data;
   },
 
@@ -62,40 +53,15 @@ export const userService = {
 
   uploadAvatarToCloudinary: async (
     uri: string,
-    mimeType = "image/jpeg"
+    mimeType?: string | null,
+    size?: number | null,
+    fileName?: string | null
   ): Promise<string> => {
-    const sigRes = await axiosClient.post<UploadSignatureResponse>(
-      "/upload/signature",
-      {
-        resourceType: "image",
-        purpose: "general",
-      }
-    );
-    const sig = sigRes.data;
-
-    const formData = new FormData();
-    const filename = uri.split("/").pop() || `avatar_${Date.now()}.jpg`;
-    formData.append("file", {
+    return uploadImageToCloudinary({
       uri,
-      name: filename,
-      type: mimeType,
-    } as unknown as Blob);
-    formData.append("api_key", sig.apiKey);
-    formData.append("timestamp", String(sig.timestamp));
-    formData.append("signature", sig.signature);
-    formData.append("folder", sig.folder);
-
-    const uploadRes = await fetch(sig.uploadUrl, {
-      method: "POST",
-      body: formData,
+      mimeType,
+      size,
+      fileName,
     });
-    if (!uploadRes.ok) {
-      throw new Error("Upload ảnh lên Cloudinary thất bại.");
-    }
-    const uploaded = (await uploadRes.json()) as { secure_url?: string };
-    if (!uploaded.secure_url) {
-      throw new Error("Không nhận được đường dẫn ảnh từ Cloudinary.");
-    }
-    return uploaded.secure_url;
   },
 };
