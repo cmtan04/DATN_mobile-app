@@ -103,6 +103,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
         accountNumber: checkout.accountNumber,
         bankName: checkout.bankName,
         description: checkout.description,
+        expiredAt: checkout.expiredAt,
       });
     } catch {
       Alert.alert("Lỗi", "Không thể khởi tạo thanh toán cho đơn này.");
@@ -254,6 +255,17 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                   {item.status === BookingStatus.CONFIRMED && (
                     <>
                       <TouchableOpacity
+                        style={styles.primaryAction}
+                        onPress={() =>
+                          navigation.navigate("BookingTicket", {
+                            bookingCode: item.bookingCode,
+                            booking: item,
+                          })
+                        }
+                      >
+                        <Text style={styles.primaryActionText}>Vé QR</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
                         style={styles.outlineAction}
                         onPress={() => setDetailBooking(item)}
                       >
@@ -329,6 +341,23 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                 <Text style={styles.detailLine}>
                   Tổng tiền: <Text style={styles.bold}>{formatVnd(detailBooking.totalAmount)}</Text>
                 </Text>
+                {detailBooking.status === BookingStatus.CONFIRMED && (
+                  <TouchableOpacity
+                    style={[styles.primaryAction, { marginTop: theme.spacing.md }]}
+                    onPress={() => {
+                      const target = detailBooking;
+                      setDetailBooking(null);
+                      navigation.navigate("BookingTicket", {
+                        bookingCode: target.bookingCode,
+                        booking: target,
+                      });
+                    }}
+                  >
+                    <Text style={styles.primaryActionText}>
+                      Mở vé điện tử QR Check-in
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
           </View>

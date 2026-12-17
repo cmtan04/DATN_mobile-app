@@ -62,11 +62,34 @@ export const PaymentResultScreen: React.FC<Props> = ({ route, navigation }) => {
           </View>
         )}
 
+        {status === "success" && bookingCode ? (
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() =>
+              navigation.navigate("BookingTicket", { bookingCode })
+            }
+          >
+            <Text style={styles.primaryBtnText}>Xem vé QR check-in</Text>
+          </TouchableOpacity>
+        ) : null}
+
         <TouchableOpacity
-          style={styles.primaryBtn}
+          style={
+            status === "success" && bookingCode
+              ? styles.outlineBtn
+              : styles.primaryBtn
+          }
           onPress={() => navigation.replace("MyBookings")}
         >
-          <Text style={styles.primaryBtnText}>Xem chuyến đi của tôi</Text>
+          <Text
+            style={
+              status === "success" && bookingCode
+                ? styles.outlineBtnText
+                : styles.primaryBtnText
+            }
+          >
+            Xem chuyến đi của tôi
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -141,6 +164,20 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     ...theme.typography.bodyLarge,
     color: theme.colors.surface,
+    fontWeight: "700",
+  },
+  outlineBtn: {
+    width: "100%",
+    paddingVertical: 14,
+    borderRadius: theme.radius.md,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+    marginBottom: theme.spacing.sm,
+  },
+  outlineBtnText: {
+    ...theme.typography.bodyLarge,
+    color: theme.colors.primary,
     fontWeight: "700",
   },
   secondaryBtn: {
