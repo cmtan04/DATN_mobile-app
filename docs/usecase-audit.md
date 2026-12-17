@@ -26,7 +26,7 @@
 - **Status**: `[PASS]`
 - **Main Flow**: `SignInScreen` + `useLoginMutation` + `authService.login` inject `audience: "client"`, fetch `GET /users/me` when `/auth/sign-in` omits `user` (with `try/catch` `clearAllSessionData()` cleanup on error), reject `Admin` (`userRole === 0`) at both login and `authStore.initializeAuth()`, bypass 401 refresh on both `"/auth/"` & `"/otp/"` in `axiosClient`, and extract API errors via `extractApiErrorMessage`.
 - **Alt/Exception Flows**: `2a`, `3a` (Admin guard + unverified-email shortcut to `OtpVerify { purpose: "REG", autoSend: true }` matching `"Email is not verified"`), `5a`: **PASS**.
-- **Verification**: `SignInScreen.test.tsx`, `axiosClient.test.ts`, `e2e/uc01-account.e2e.test.tsx`.
+- **Verification**: `SignInScreen.test.tsx`, `axiosClient.test.ts`, `e2e/uc01-account.e2e.test.tsx` (mocked E2E `6/6` pass), and `e2e/uc01-live-fullstack.e2e.test.tsx` (`LIVE_E2E=1` HTTP+MySQL `UC-01.1`–`UC-01.7` live full-stack pass against `be-datn:8089` + `datn:3306`).
 
 ### `UC-01.2`: Đăng xuất
 - **Status**: `[PASS]`

@@ -2,7 +2,7 @@
 
 - **Updated**: `2026-12-17`
 - **Branch**: `001-uc01-account-management` (off `feat/phase-5-booking-payment` @ `fd43bf3`)
-- **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/E2E suites installed for `UC-01`.
+- **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/mocked E2E/live full-stack HTTP E2E verified for `UC-01`; `axiosClient.ts` reads `EXPO_PUBLIC_API_URL`.
 - **Audit Doc**: [usecase-audit.md](file:///d:/DATN/CODE/mobile-app/docs/usecase-audit.md) (`8 PASS / 10 PARTIAL / 2 MISMATCH / 4 MISSING / 22 N/A`; 24 Mobile-applicable)
 - **Gap Doc**: [gap-analysis.md](file:///d:/DATN/CODE/mobile-app/docs/gap-analysis.md)
 - **Constitution**: [constitution.md](file:///d:/DATN/CODE/mobile-app/.specify/memory/constitution.md) (`v1.0.0`)
@@ -16,7 +16,7 @@
 ## Roadmap & Task Checklist (`mobile-app`)
 
 - [x] Bootstrap Spec Kit, `constitution.md` (`v1.0.0`), `docs/gap-analysis.md`, `docs/usecase-audit.md`
-- [x] **UC-01 (`UC-01.1`–`UC-01.7`)** (`[PASS]` — `npm test` `13/13` suites / `33/33` tests, `npm run test:e2e` `1/1` suite / `6/6` tests, `npm run typecheck` `0` errors; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/001-uc01-account-management/spec.md))
+- [x] **UC-01 (`UC-01.1`–`UC-01.7`)** (`[PASS]` — `npm test` `13/13` suites / `33/33` tests, `npm run test:e2e` `6/6` offline E2E + `1/1` live full-stack HTTP+MySQL E2E `e2e/uc01-live-fullstack.e2e.test.tsx`, `npm run typecheck` `0` errors; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/001-uc01-account-management/spec.md))
 - [ ] **NEXT -> UC-02 (`UC-02.1`, `UC-02.2`, `UC-02.4`; `2.3` N/A)** (`PARTIAL`: `2.1`, `2.2`, `2.4`)
 - [ ] **UC-03 (`UC-03.1`–`UC-03.5`)** (`PARTIAL`: `3.1`, `3.2`; `MISSING`: `3.3`; `MISMATCH`: `3.4`; `3.5` code works -> needs unit + E2E)
 - [ ] **UC-04 (`UC-04.1`–`UC-04.5`)** (`PARTIAL`: `4.1`–`4.5`)

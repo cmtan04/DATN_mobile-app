@@ -1,7 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { secureStorage } from "../services/secureStore";
 
-export const BASE_URL = "https://datn-be-0shk.onrender.com";
+export const BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL || "https://datn-be-0shk.onrender.com";
 
 type SessionExpiredHandler = () => void;
 let sessionExpiredHandler: SessionExpiredHandler | null = null;
