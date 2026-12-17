@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { userService } from "../services/userService";
-import { ChangePasswordPayload, UpdateCurrentUserPayload } from "@/shared/types";
+import {
+  ChangePasswordPayload,
+  OwnerRequestPayload,
+  UpdateCurrentUserPayload,
+  User,
+} from "@/shared/types";
 import { useAuthStore } from "@/shared/stores/authStore";
 
 export const userKeys = {
@@ -39,9 +44,13 @@ export const useChangePassword = () => {
 
 export const useOwnerRequest = () => {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => userService.submitOwnerRequest(),
-    onSuccess: () => {
+  const setUser = useAuthStore((s) => s.setUser);
+  return useMutation<User, Error, OwnerRequestPayload>({
+    mutationFn: (payload: OwnerRequestPayload) =>
+      userService.submitOwnerRequest(payload),
+    onSuccess: (updatedUser) => {
+      setUser(updatedUser);
+      queryClient.setQueryData(userKeys.me(), updatedUser);
       queryClient.invalidateQueries({ queryKey: userKeys.me() });
     },
   });

@@ -13,6 +13,8 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { isValidPassword } from "@/shared/utils/authValidation";
 import { AuthInput } from "../components/AuthInput";
 import { AuthButton } from "../components/AuthButton";
 import { useResetPasswordMutation } from "../hooks/useAuthMutations";
@@ -20,7 +22,7 @@ import { useResetPasswordMutation } from "../hooks/useAuthMutations";
 type Props = NativeStackScreenProps<AuthStackParamList, "ResetPassword">;
 
 export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
-  const { resetToken } = route.params;
+  const { resetToken, email } = route.params;
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -39,8 +41,8 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
     if (!password) {
       setPasswordError("Vui lòng nhập mật khẩu mới");
       isValid = false;
-    } else if (password.length < 6) {
-      setPasswordError("Mật khẩu phải chứa ít nhất 6 ký tự");
+    } else if (!isValidPassword(password)) {
+      setPasswordError("Mật khẩu phải dài 6–255 ký tự, gồm ít nhất 1 chữ cái và 1 chữ số");
       isValid = false;
     }
 
@@ -71,18 +73,17 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
             [
               {
                 text: "Đăng Nhập",
-                onPress: () => navigation.navigate("SignIn"),
+                onPress: () => navigation.navigate("SignIn", { email }),
               },
             ]
           );
         },
-        onError: (error: any) => {
-          const apiMessage =
-            error?.response?.data?.message ||
-            error?.message ||
-            "Đặt lại mật khẩu thất bại. Mã xác thực có thể đã hết hạn.";
+        onError: (error: unknown) => {
           setGeneralError(
-            Array.isArray(apiMessage) ? apiMessage.join(", ") : apiMessage
+            extractApiErrorMessage(
+              error,
+              "Đặt lại mật khẩu thất bại. Mã xác thực có thể đã hết hạn."
+            )
           );
         },
       }

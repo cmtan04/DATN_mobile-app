@@ -8,6 +8,7 @@ import {
   ForgotPasswordScreen,
   OtpVerifyScreen,
   ResetPasswordScreen,
+  OwnerRegisterScreen,
 } from "@/modules/auth";
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
@@ -46,6 +47,11 @@ export const AuthNavigator: React.FC = () => {
         name="ResetPassword"
         component={ResetPasswordScreen}
         options={{ title: "Đặt lại mật khẩu" }}
+      />
+      <Stack.Screen
+        name="OwnerRegister"
+        component={OwnerRegisterScreen}
+        options={{ title: "Đăng ký Chủ nhà" }}
       />
     </Stack.Navigator>
   );

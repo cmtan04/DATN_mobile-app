@@ -11,10 +11,10 @@
 
 | Status | Count | Use Cases |
 | :--- | :---: | :--- |
-| **`PASS`** | **4** | `UC-01.3`, `UC-01.4`, `UC-01.5`, `UC-03.5` |
-| **`PARTIAL`** | **13** | `UC-01.1`, `UC-01.2`, `UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`, `UC-03.2`, `UC-04.1`, `UC-04.2`, `UC-04.3`, `UC-04.4`, `UC-04.5` |
+| **`PASS`** | **8** | `UC-01.1`, `UC-01.2`, `UC-01.3`, `UC-01.4`, `UC-01.5`, `UC-01.6`, `UC-01.7`, `UC-03.5` |
+| **`PARTIAL`** | **10** | `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`, `UC-03.2`, `UC-04.1`, `UC-04.2`, `UC-04.3`, `UC-04.4`, `UC-04.5` |
 | **`MISMATCH`** | **2** | `UC-03.4`, `UC-05.1` |
-| **`MISSING`** | **5** | `UC-01.6`, `UC-03.3`, `UC-06.1`, `UC-06.2`, `UC-06.3` |
+| **`MISSING`** | **4** | `UC-03.3`, `UC-06.1`, `UC-06.2`, `UC-06.3` |
 | **`N/A`** | **22** | `UC-02.3`, `UC-05.2`, `UC-05.3`, `UC-06.4`, `UC-07.1`–`UC-07.7`, `UC-08.1`–`UC-08.3`, `UC-09.1`–`UC-09.4`, `UC-10.1`–`UC-10.4` |
 | **Total** | **46** | `UC-01.1` – `UC-10.4` (24 Mobile-applicable) |
 
@@ -23,50 +23,48 @@
 ## UC-01: Quản lý tài khoản cá nhân
 
 ### `UC-01.1`: Đăng nhập
-- **Status**: `[PARTIAL]`
-- **Main Flow**:
-  - **Works**: `SignInScreen` + `authService.login` (`POST /auth/sign-in`), `expo-secure-store` persistence, `axiosClient` 401 refresh queue (`POST /auth/refresh-token`).
-  - **Fails**: Omits `aud: "client"`; does not block `Admin` (`userRole === 0`, and `ProfileScreen:21` renders `"Quản trị viên"`).
-- **Alt/Exception Flows**: `2a`: **PASS**; `3a`: **PARTIAL** (Admin not blocked; unverified email has no OTP redirect); `5a`: **PASS** (clears `useAuthStore`, though no auto-redirect to `SignIn`).
-- **Gap Ref**: `MOB-02`
+- **Status**: `[PASS]`
+- **Main Flow**: `SignInScreen` + `useLoginMutation` + `authService.login` inject `audience: "client"`, fetch `GET /users/me` when `/auth/sign-in` omits `user` (with `try/catch` `clearAllSessionData()` cleanup on error), reject `Admin` (`userRole === 0`) at both login and `authStore.initializeAuth()`, bypass 401 refresh on both `"/auth/"` & `"/otp/"` in `axiosClient`, and extract API errors via `extractApiErrorMessage`.
+- **Alt/Exception Flows**: `2a`, `3a` (Admin guard + unverified-email shortcut to `OtpVerify { purpose: "REG", autoSend: true }` matching `"Email is not verified"`), `5a`: **PASS**.
+- **Verification**: `SignInScreen.test.tsx`, `axiosClient.test.ts`, `e2e/uc01-account.e2e.test.tsx`.
 
 ### `UC-01.2`: Đăng xuất
-- **Status**: `[PARTIAL]`
-- **Main Flow**:
-  - **Works**: `ProfileScreen` confirms logout and calls `useAuthStore.logout()` (`POST /auth/logout` + `clearTokens()`).
-  - **Fails**: `clearTokens()` leaves `fcmPushToken` & `ticket_cache_*` in `SecureStore`, doesn't deregister device token, and never calls `queryClient.clear()`.
-- **Alt/Exception Flows**: `3a`, `4a`: **PASS**.
-- **Gap Ref**: `MOB-19`, `NEW`
+- **Status**: `[PASS]`
+- **Main Flow**: `ProfileScreen` confirms logout -> `useAuthStore.logout()` calls `POST /auth/logout` with `{ refreshToken? }`, then executes `secureStorage.clearAllSessionData()` (`accessToken`, `refreshToken`, `fcmPushToken`, `ticket_cache_index`, `ticket_cache_*`) and `logoutCleanupHandler()` (`queryClient.clear()`) unconditionally inside `try/finally`.
+- **Alt/Exception Flows**: `3a`, `4a` (offline/401 resilience & `sessionExpiredHandler`): **PASS**.
+- **Verification**: `authStore.test.ts`, `secureStore.test.ts`, `e2e/uc01-account.e2e.test.tsx`.
 
 ### `UC-01.3`: Đổi mật khẩu
 - **Status**: `[PASS]`
-- **Main Flow**: `ChangePasswordScreen` validates length `>= 6` + confirmation match and calls `POST /users/me/change-password`.
+- **Main Flow**: `ChangePasswordScreen` enforces `PASSWORD_REGEX` (`6..255` chars, letter + digit) and `confirmPassword` match, submits `{ currentPassword, newPassword, confirmPassword }` to `POST /users/me/change-password`, clears password inputs on success, and extracts errors cleanly.
 - **Alt/Exception Flows**: `3a`, `4a`: **PASS**.
-- **Gap Ref**: `NONE`
+- **Verification**: `ChangePasswordScreen.test.tsx`, `e2e/uc01-account.e2e.test.tsx`.
 
 ### `UC-01.4`: Cập nhật hồ sơ cá nhân
 - **Status**: `[PASS]`
-- **Main Flow**: `EditProfileScreen` updates `fullName`, `phoneNumber`, and Cloudinary avatar (`expo-image-picker` + `POST /upload/signature` + `PATCH /users/me`), syncing `useAuthStore`.
-- **Alt/Exception Flows**: `3a`: **PARTIAL/PASS** (no client phone regex; relies on backend error); `3b`: **PASS**.
-- **Gap Ref**: `NONE` (`NEW` minor: phone regex)
+- **Main Flow**: `ProfileScreen` removes `"Quản trị viên"` label; `EditProfileScreen` enforces read-only `email`, no `bio`, `PHONE_REGEX` (`/^(\+84|0)[0-9]{8,10}$/`), valid `http(s)://` `avatarUrl`, unchanged no-op skip, and shared `mediaUpload.ts` pre-check (`JPEG/PNG/WEBP`, `<= 5 MB` before `POST /upload/signature`) + denied gallery permission handling.
+- **Alt/Exception Flows**: `3a`, `3b`: **PASS**.
+- **Verification**: `EditProfileScreen.test.tsx`, `mediaUpload.test.ts`, `e2e/uc01-account.e2e.test.tsx`.
 
 ### `UC-01.5`: Quên mật khẩu
 - **Status**: `[PASS]`
-- **Main Flow**: `ForgotPasswordScreen` (`POST /otp/send`) -> `OtpVerifyScreen` (`POST /otp/verify`) -> `ResetPasswordScreen` (`POST /auth/reset-password`).
-- **Alt/Exception Flows**: `2a`, `3a`: **PASS** *(minor defect at `OtpVerifyScreen.tsx:76`: `"token-placeholder"` fallback)*.
-- **Gap Ref**: `NONE`
+- **Main Flow**: `ForgotPasswordScreen` -> `OtpVerifyScreen` (explicit `purpose: "RESET"`, removed `"token-placeholder"` fallback, blocks navigation if `resetToken` missing) -> `ResetPasswordScreen` (`PASSWORD_REGEX` -> `POST /auth/reset-password` -> `SignIn` with prefilled `email`).
+- **Alt/Exception Flows**: `2a`, `3a`: **PASS**.
+- **Verification**: `ForgotPasswordFlow.test.tsx`, `e2e/uc01-account.e2e.test.tsx`.
 
 ### `UC-01.6`: Đăng ký tài khoản
-- **Status**: `[MISSING]`
-- **Main Flow**: `SignUpScreen` calls `POST /auth/sign-up` and goes back / sets auth directly without Email OTP verification (`OtpVerifyScreen` only supports reset flow).
-- **Alt/Exception Flows**: `2a`: **PASS**; `4a` (OTP error): **MISSING**.
-- **Gap Ref**: `MOB-01`
+- **Status**: `[PASS]`
+- **Main Flow**: `SignUpScreen` validates `PHONE_REGEX` + `PASSWORD_REGEX`, calls `POST /auth/sign-up` WITHOUT calling `setAuth`/persisting tokens, routes to `OtpVerify { email, purpose: "REG" }`, calls `POST /auth/verify-email` + `60s` `REG` resend, then returns to `SignIn` with prefilled `email`.
+- **Alt/Exception Flows**: `2a`, `4a`: **PASS**.
+- **Verification**: `SignUpScreen.test.tsx`, `e2e/uc01-account.e2e.test.tsx`.
 
-### `UC-01.7`: Đăng ký làm Chủ cơ sở (Gửi hồ sơ chờ duyệt)
-- **Status**: `[PARTIAL]`
-- **Main Flow**: `OwnerRequestScreen` sends an empty `POST /users/me/owner-request` without business fields (`businessName`, `businessAddress`, `identityDocUrl`, `description`), does not sync `authStore.user`, and `ProfileScreen` still shows entry to existing Owners.
-- **Alt/Exception Flows**: `1a`, `3a`: **FAIL**.
-- **Gap Ref**: `MOB-11`
+### `UC-01.7`: Đăng ký làm Chủ cơ sở (Dual-Path)
+- **Status**: `[PASS]`
+- **Main Flow**:
+  - Path A (`OwnerRequestScreen`): Hides upgrade CTA from `Owner` on `ProfileScreen`; renders status cards (`NONE`/`PENDING`/`APPROVED`/`REJECTED`), collects `businessName`, `businessAddress`, optional image picker upload (`<= 5 MB`) OR URL `identityDocUrl`, optional `description`, verifies `OWN` OTP -> `POST /users/me/owner-request` -> syncs `authStore` & `userKeys.me()`.
+  - Path B (`OwnerRegisterScreen`): Public guest screen linked from `SignIn`, `SignUp`, and guest `ProfileScreen`; collects account + business fields, URL-only optional `identityDocUrl` (no `/upload/signature`), `OWN` OTP invalidated on email edit -> `POST /auth/owner-register` -> renders `#applicationId` Pending card + Sign-In button.
+- **Alt/Exception Flows**: `1a`, `3a`: **PASS**.
+- **Verification**: `OwnerRequestScreen.test.tsx`, `OwnerRegisterScreen.test.tsx`, `e2e/uc01-account.e2e.test.tsx`.
 
 ---
 

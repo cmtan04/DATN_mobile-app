@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -7,28 +7,59 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Alert,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { OTP_REGEX } from "@/shared/utils/authValidation";
 import { OtpInput } from "../components/OtpInput";
 import { AuthButton } from "../components/AuthButton";
 import {
   useVerifyOtpMutation,
+  useVerifyEmailMutation,
   useSendOtpMutation,
 } from "../hooks/useAuthMutations";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "OtpVerify">;
 
 export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
-  const { email } = route.params;
+  const { email, purpose = "RESET", autoSend = false } = route.params;
   const [otp, setOtp] = useState("");
   const [countdown, setCountdown] = useState(60);
   const [generalError, setGeneralError] = useState("");
+  const didAutoSendRef = useRef(false);
 
   const verifyOtpMutation = useVerifyOtpMutation();
+  const verifyEmailMutation = useVerifyEmailMutation();
   const resendOtpMutation = useSendOtpMutation();
+
+  const isVerifying =
+    verifyOtpMutation.isPending || verifyEmailMutation.isPending;
+
+  useEffect(() => {
+    if (!autoSend || didAutoSendRef.current) return;
+    didAutoSendRef.current = true;
+    resendOtpMutation.mutate(
+      { email, purpose },
+      {
+        onSuccess: () => {
+          setCountdown(60);
+        },
+        onError: (error: unknown) => {
+          setCountdown(0);
+          setGeneralError(
+            extractApiErrorMessage(
+              error,
+              "Không thể gửi mã OTP. Vui lòng thử lại sau."
+            )
+          );
+        },
+      }
+    );
+  }, [autoSend, email, purpose, resendOtpMutation]);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -43,19 +74,18 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
     setGeneralError("");
 
     resendOtpMutation.mutate(
-      { email },
+      { email, purpose },
       {
         onSuccess: () => {
           setCountdown(60);
           setOtp("");
         },
-        onError: (error: any) => {
-          const apiMessage =
-            error?.response?.data?.message ||
-            error?.message ||
-            "Không thể gửi lại mã OTP. Vui lòng thử lại sau.";
+        onError: (error: unknown) => {
           setGeneralError(
-            Array.isArray(apiMessage) ? apiMessage.join(", ") : apiMessage
+            extractApiErrorMessage(
+              error,
+              "Không thể gửi lại mã OTP. Vui lòng thử lại sau."
+            )
           );
         },
       }
@@ -63,29 +93,66 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleVerify = () => {
-    if (otp.length < 6) {
+    const trimmedOtp = otp.trim();
+    if (!OTP_REGEX.test(trimmedOtp)) {
       setGeneralError("Vui lòng nhập đủ 6 chữ số mã OTP");
       return;
     }
     setGeneralError("");
 
+    if (purpose === "REG") {
+      verifyEmailMutation.mutate(
+        { email, otp: trimmedOtp },
+        {
+          onSuccess: (data) => {
+            Alert.alert(
+              "Xác Thực Thành Công 🎉",
+              data.message ||
+                "Email của bạn đã được xác thực. Vui lòng đăng nhập để tiếp tục.",
+              [
+                {
+                  text: "Đăng Nhập",
+                  onPress: () => navigation.navigate("SignIn", { email }),
+                },
+              ]
+            );
+          },
+          onError: (error: unknown) => {
+            setGeneralError(
+              extractApiErrorMessage(
+                error,
+                "Mã OTP không chính xác hoặc đã hết hạn"
+              )
+            );
+          },
+        }
+      );
+      return;
+    }
+
     verifyOtpMutation.mutate(
-      { email, otp },
+      { email, otp: trimmedOtp, purpose: "RESET" },
       {
         onSuccess: (data) => {
-          const token = data.resetToken || "token-placeholder";
+          const token = data.resetToken?.trim();
+          if (!token) {
+            const msg =
+              "Không nhận được mã đặt lại mật khẩu từ máy chủ. Vui lòng thử lại.";
+            setGeneralError(msg);
+            Alert.alert("Lỗi xác thực", msg);
+            return;
+          }
           navigation.navigate("ResetPassword", {
             resetToken: token,
             email,
           });
         },
-        onError: (error: any) => {
-          const apiMessage =
-            error?.response?.data?.message ||
-            error?.message ||
-            "Mã OTP không chính xác hoặc đã hết hạn";
+        onError: (error: unknown) => {
           setGeneralError(
-            Array.isArray(apiMessage) ? apiMessage.join(", ") : apiMessage
+            extractApiErrorMessage(
+              error,
+              "Mã OTP không chính xác hoặc đã hết hạn"
+            )
           );
         },
       }
@@ -110,7 +177,9 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
               color={theme.colors.primary}
             />
           </View>
-          <Text style={styles.title}>Xác Thực Mã OTP 📩</Text>
+          <Text style={styles.title}>
+            {purpose === "REG" ? "Xác Thực Email 📩" : "Xác Thực Mã OTP 📩"}
+          </Text>
           <Text style={styles.subtitle}>
             Chúng tôi đã gửi mã xác nhận 6 số đến email{"\n"}
             <Text style={styles.emailHighlight}>{email}</Text>
@@ -136,7 +205,7 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
               setOtp(val);
               if (generalError) setGeneralError("");
             }}
-            disabled={verifyOtpMutation.isPending}
+            disabled={isVerifying}
           />
 
           <View style={styles.resendContainer}>
@@ -163,7 +232,7 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
           <AuthButton
             title="Xác Thực OTP"
             onPress={handleVerify}
-            loading={verifyOtpMutation.isPending}
+            loading={isVerifying}
             disabled={otp.length < 6}
             style={styles.submitButton}
           />

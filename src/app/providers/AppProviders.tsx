@@ -1,6 +1,7 @@
 import React, { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { setLogoutCleanupHandler } from "@/shared/stores/authStore";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -10,6 +11,10 @@ export const queryClient = new QueryClient({
       refetchOnReconnect: true,
     },
   },
+});
+
+setLogoutCleanupHandler(() => {
+  queryClient.clear();
 });
 
 interface AppProvidersProps {

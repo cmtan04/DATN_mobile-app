@@ -13,13 +13,13 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { USER_ROLE } from "@/shared/types";
 import { useAuthStore } from "@/shared/stores/authStore";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 const getRoleLabel = (role?: number) => {
-  if (role === 0) return "Quản trị viên";
-  if (role === 1) return "Chủ nhà / Đối tác";
+  if (role === USER_ROLE.OWNER) return "Chủ nhà / Đối tác";
   return "Thành viên";
 };
 
@@ -33,8 +33,8 @@ export const ProfileScreen: React.FC = () => {
       {
         text: "Đăng xuất",
         style: "destructive",
-        onPress: () => {
-          logout();
+        onPress: async () => {
+          await logout();
         },
       },
     ]);
@@ -68,9 +68,17 @@ export const ProfileScreen: React.FC = () => {
 
         <View style={styles.menuGroup}>
           <MenuItem
+            icon="briefcase-outline"
+            label="Đăng ký trở thành Chủ nhà"
+            onPress={() =>
+              navigation.navigate("Auth", { screen: "OwnerRegister" })
+            }
+          />
+          <MenuItem
             icon="help-circle-outline"
             label="Trung tâm trợ giúp (FAQ)"
             onPress={() => navigation.navigate("Support")}
+            isLast
           />
         </View>
       </ScrollView>
@@ -144,11 +152,13 @@ export const ProfileScreen: React.FC = () => {
       {/* Partner & Support */}
       <Text style={styles.groupTitle}>Mở rộng & Hỗ trợ</Text>
       <View style={styles.menuGroup}>
-        <MenuItem
-          icon="briefcase-outline"
-          label="Đăng ký trở thành Chủ nhà"
-          onPress={() => navigation.navigate("OwnerRequest")}
-        />
+        {user.userRole !== USER_ROLE.OWNER && (
+          <MenuItem
+            icon="briefcase-outline"
+            label="Đăng ký trở thành Chủ nhà"
+            onPress={() => navigation.navigate("OwnerRequest")}
+          />
+        )}
         <MenuItem
           icon="help-circle-outline"
           label="Trung tâm trợ giúp (FAQ)"

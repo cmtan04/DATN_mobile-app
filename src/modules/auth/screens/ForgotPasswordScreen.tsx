@@ -12,6 +12,8 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { isValidEmail } from "@/shared/utils/authValidation";
 import { AuthInput } from "../components/AuthInput";
 import { AuthButton } from "../components/AuthButton";
 import { useSendOtpMutation } from "../hooks/useAuthMutations";
@@ -34,7 +36,7 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
       setEmailError("Vui lòng nhập địa chỉ email");
       return false;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    if (!isValidEmail(trimmedEmail)) {
       setEmailError("Địa chỉ email không đúng định dạng");
       return false;
     }
@@ -44,19 +46,22 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
   const handleSendOtp = () => {
     if (!validate()) return;
 
+    const trimmedEmail = email.trim();
     sendOtpMutation.mutate(
-      { email: email.trim() },
+      { email: trimmedEmail, purpose: "RESET" },
       {
         onSuccess: () => {
-          navigation.navigate("OtpVerify", { email: email.trim() });
+          navigation.navigate("OtpVerify", {
+            email: trimmedEmail,
+            purpose: "RESET",
+          });
         },
-        onError: (error: any) => {
-          const apiMessage =
-            error?.response?.data?.message ||
-            error?.message ||
-            "Không thể gửi mã OTP. Vui lòng kiểm tra lại email.";
+        onError: (error: unknown) => {
           setGeneralError(
-            Array.isArray(apiMessage) ? apiMessage.join(", ") : apiMessage
+            extractApiErrorMessage(
+              error,
+              "Không thể gửi mã OTP. Vui lòng kiểm tra lại email."
+            )
           );
         },
       }

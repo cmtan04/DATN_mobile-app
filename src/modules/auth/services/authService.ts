@@ -4,19 +4,45 @@ import {
   RegisterRequest,
   GetOtpRequest,
   VerifyOtpRequest,
+  VerifyEmailRequest,
   ResetPasswordRequest,
+  OwnerRegisterRequest,
+  OwnerRegisterResponse,
   AuthResponse,
   AuthMessageResponse,
 } from "@/shared/types";
 
 export const authService = {
   login: async (payload: LoginRequest): Promise<AuthResponse> => {
-    const response = await axiosClient.post<AuthResponse>("/auth/sign-in", payload);
+    const response = await axiosClient.post<AuthResponse>("/auth/sign-in", {
+      ...payload,
+      audience: "client",
+    });
     return response.data;
   },
 
   register: async (payload: RegisterRequest): Promise<AuthResponse> => {
     const response = await axiosClient.post<AuthResponse>("/auth/sign-up", payload);
+    return response.data;
+  },
+
+  verifyEmail: async (
+    payload: VerifyEmailRequest
+  ): Promise<AuthMessageResponse> => {
+    const response = await axiosClient.post<AuthMessageResponse>(
+      "/auth/verify-email",
+      payload
+    );
+    return response.data;
+  },
+
+  ownerRegister: async (
+    payload: OwnerRegisterRequest
+  ): Promise<OwnerRegisterResponse> => {
+    const response = await axiosClient.post<OwnerRegisterResponse>(
+      "/auth/owner-register",
+      payload
+    );
     return response.data;
   },
 

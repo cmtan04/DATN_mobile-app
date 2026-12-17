@@ -2,6 +2,21 @@
 // AUTH & USER REQUEST & RESPONSE TYPES
 // ==========================================
 
+export const USER_ROLE = {
+  ADMIN: 0,
+  OWNER: 1,
+  USER: 2,
+} as const;
+
+export const OWNER_REQUEST_STATUS = {
+  NONE: 0,
+  PENDING: 1,
+  APPROVED: 2,
+  REJECTED: 3,
+} as const;
+
+export type OtpPurpose = "REG" | "RESET" | "OWN";
+
 export interface UserProfile {
   fullName: string;
   phoneNumber: string;
@@ -21,6 +36,7 @@ export interface LoginRequest {
   email: string;
   password: string;
   rememberMe?: boolean;
+  audience?: "client" | "cms";
 }
 
 export interface RegisterRequest {
@@ -36,9 +52,16 @@ export interface LogoutRequest {
 
 export interface GetOtpRequest {
   email: string;
+  purpose?: OtpPurpose;
 }
 
 export interface VerifyOtpRequest {
+  email: string;
+  otp: string;
+  purpose?: OtpPurpose;
+}
+
+export interface VerifyEmailRequest {
   email: string;
   otp: string;
 }
@@ -50,6 +73,7 @@ export interface ResetPasswordRequest {
 
 export interface AuthMessageResponse {
   status?: boolean;
+  success?: boolean;
   message?: string;
   resetToken?: string;
 }
@@ -88,6 +112,28 @@ export interface UpdateCurrentUserPayload {
 export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
+  confirmPassword: string;
+}
+
+export interface OwnerRequestPayload {
+  businessName: string;
+  businessAddress: string;
+  identityDocUrl?: string;
+  description?: string;
+  verificationToken: string;
+}
+
+export interface OwnerRegisterRequest extends OwnerRequestPayload {
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  password: string;
+}
+
+export interface OwnerRegisterResponse {
+  message: string;
+  applicationId: number;
+  ownerRequestStatus: number;
 }
 
 export interface NotificationItem {

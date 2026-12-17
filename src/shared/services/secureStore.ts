@@ -35,6 +35,36 @@ export const secureStorage = {
     ]);
   },
 
+  async clearAllSessionData(): Promise<void> {
+    const TICKET_CACHE_PREFIX = "ticket_cache_";
+    const TICKET_INDEX_KEY = "ticket_cache_index";
+
+    let cachedCodes: string[] = [];
+    try {
+      const rawIndex = await SecureStore.getItemAsync(TICKET_INDEX_KEY);
+      if (rawIndex) {
+        const parsed = JSON.parse(rawIndex);
+        if (Array.isArray(parsed)) {
+          cachedCodes = parsed.filter((c): c is string => typeof c === "string" && c.length > 0);
+        }
+      }
+    } catch {
+      cachedCodes = [];
+    }
+
+    const keysToDelete = [
+      ACCESS_TOKEN_KEY,
+      REFRESH_TOKEN_KEY,
+      PUSH_TOKEN_KEY,
+      TICKET_INDEX_KEY,
+      ...cachedCodes.map((code) => `${TICKET_CACHE_PREFIX}${code}`),
+    ];
+
+    await Promise.allSettled(
+      keysToDelete.map((key) => SecureStore.deleteItemAsync(key))
+    );
+  },
+
   async getPushToken(): Promise<string | null> {
     try {
       return await SecureStore.getItemAsync(PUSH_TOKEN_KEY);
