@@ -147,8 +147,8 @@ export const LocationDetailScreen: React.FC<Props> = ({
             <View style={styles.ratingBox}>
               <Ionicons name="star" size={15} color={theme.colors.accent} />
               <Text style={styles.ratingText}>
-                {location.averageRating
-                  ? location.averageRating.toFixed(1)
+                {!isNaN(Number(location.averageRating)) && Number(location.averageRating) > 0
+                  ? Number(location.averageRating).toFixed(1)
                   : "5.0"}
               </Text>
               <Text style={styles.reviewCountText}>

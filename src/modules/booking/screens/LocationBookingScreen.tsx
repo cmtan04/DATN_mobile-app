@@ -118,6 +118,7 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
         accountNumber: checkout.accountNumber,
         bankName: checkout.bankName,
         description: checkout.description,
+        expiredAt: checkout.expiredAt,
       });
     } catch (error: unknown) {
       const message =

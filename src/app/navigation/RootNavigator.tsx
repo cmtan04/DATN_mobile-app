@@ -1,18 +1,25 @@
 import React from "react";
 import { View, ActivityIndicator, StyleSheet, Text } from "react-native";
-import { NavigationContainer } from "@react-navigation/native";
+import {
+  NavigationContainer,
+  useNavigationContainerRef,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { RootStackParamList } from "./types";
 import { AuthNavigator } from "./AuthNavigator";
 import { MainTabNavigator } from "./MainTabNavigator";
 import { useAuthStore } from "@/shared/stores/authStore";
+import { usePushNotifications } from "@/shared/hooks/usePushNotifications";
 import { theme } from "@/app/theme";
 
 import {
   LocationListScreen,
   LocationDetailScreen,
 } from "@/modules/location";
-import { LocationBookingScreen } from "@/modules/booking";
+import {
+  BookingTicketScreen,
+  LocationBookingScreen,
+} from "@/modules/booking";
 import {
   PaymentQRCodeScreen,
   PaymentResultScreen,
@@ -30,6 +37,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const RootNavigator: React.FC = () => {
   const { isLoading } = useAuthStore();
+  const navigationRef = useNavigationContainerRef<RootStackParamList>();
+  usePushNotifications(navigationRef);
 
   if (isLoading) {
     return (
@@ -41,7 +50,7 @@ export const RootNavigator: React.FC = () => {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: theme.colors.surface },
@@ -84,6 +93,11 @@ export const RootNavigator: React.FC = () => {
           name="PaymentResult"
           component={PaymentResultScreen}
           options={{ title: "Kết quả đặt phòng", headerBackVisible: false }}
+        />
+        <Stack.Screen
+          name="BookingTicket"
+          component={BookingTicketScreen}
+          options={{ title: "Vé điện tử Check-in" }}
         />
         <Stack.Screen
           name="MyBookings"

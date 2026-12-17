@@ -98,8 +98,8 @@ export const MapPreviewCard: React.FC<MapPreviewCardProps> = ({
             <View style={styles.ratingRow}>
               <Ionicons name="star" size={13} color={theme.colors.accent} />
               <Text style={styles.ratingScore}>
-                {location?.averageRating
-                  ? location.averageRating.toFixed(1)
+                {!isNaN(Number(location?.averageRating)) && Number(location?.averageRating) > 0
+                  ? Number(location?.averageRating).toFixed(1)
                   : "5.0"}
               </Text>
               {location.type?.name ? (

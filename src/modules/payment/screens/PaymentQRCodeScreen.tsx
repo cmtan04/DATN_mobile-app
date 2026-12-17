@@ -15,6 +15,7 @@ import QRCode from "react-native-qrcode-svg";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { formatVnd } from "@/modules/booking/utils/bookingUtils";
+import { computeRemainingSeconds } from "@/modules/booking/utils/ticketUtils";
 import { usePaymentStream } from "../hooks/usePaymentStream";
 import { paymentService } from "../services/paymentService";
 
@@ -32,9 +33,12 @@ export const PaymentQRCodeScreen: React.FC<Props> = ({ route, navigation }) => {
     accountNumber,
     bankName,
     description,
+    expiredAt,
   } = route.params;
 
-  const [secondsLeft, setSecondsLeft] = useState(PAYMENT_TIMEOUT_SECONDS);
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    computeRemainingSeconds(expiredAt, PAYMENT_TIMEOUT_SECONDS)
+  );
   const [isCancelling, setIsCancelling] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 

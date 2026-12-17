@@ -1,5 +1,9 @@
 import { NavigatorScreenParams } from "@react-navigation/native";
-import { PaymentQRCodeState, PaymentResultState } from "@/shared/types";
+import {
+  PaymentQRCodeState,
+  PaymentResultState,
+  UserBookingItem,
+} from "@/shared/types";
 
 export type AuthStackParamList = {
   SignIn: undefined;
@@ -31,6 +35,7 @@ export type RootStackParamList = {
   LocationBooking: { locationId: number };
   PaymentQRCode: PaymentQRCodeState;
   PaymentResult: PaymentResultState;
+  BookingTicket: { bookingCode: string; booking?: UserBookingItem };
   MyBookings: undefined;
   EditProfile: undefined;
   ChangePassword: undefined;

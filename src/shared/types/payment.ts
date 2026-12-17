@@ -69,6 +69,7 @@ export interface PaymentQRCodeState {
   accountNumber: string;
   bankName?: string;
   description?: string;
+  expiredAt?: number;
 }
 
 /** State truyền vào màn hình PaymentResultScreen qua Navigation */

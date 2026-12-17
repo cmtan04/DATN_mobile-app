@@ -19,8 +19,9 @@ interface LocationCardProps {
   style?: ViewStyle;
 }
 
-const formatCurrency = (amount: number): string => {
-  return new Intl.NumberFormat("vi-VN").format(amount) + " đ";
+const formatCurrency = (amount?: number | string): string => {
+  const numericAmount = Number(amount) || 0;
+  return new Intl.NumberFormat("vi-VN").format(numericAmount) + " đ";
 };
 
 export const LocationCard: React.FC<LocationCardProps> = ({
@@ -34,6 +35,9 @@ export const LocationCard: React.FC<LocationCardProps> = ({
   const defaultImage =
     "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=800&q=80";
   const imageUrl = location.thumbnailMedia?.url || defaultImage;
+
+  const ratingVal = Number(location?.averageRating);
+  const ratingText = !isNaN(ratingVal) && ratingVal > 0 ? ratingVal.toFixed(1) : "5.0";
 
   return (
     <TouchableOpacity
@@ -50,19 +54,18 @@ export const LocationCard: React.FC<LocationCardProps> = ({
         <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
 
         {/* Badge Loại Hình */}
-        {location.type && (
+        {location.type?.name ? (
           <View style={styles.typeBadge}>
             <Text style={styles.typeBadgeText}>
-              {location.type.name.toUpperCase()}
+              {String(location.type.name).toUpperCase()}
             </Text>
           </View>
-        )}
+        ) : null}
 
         {/* Favorite Heart Button */}
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={(e) => {
-            e.stopPropagation();
+          onPress={() => {
             onToggleFavorite?.();
           }}
           style={styles.heartButton}
@@ -80,9 +83,7 @@ export const LocationCard: React.FC<LocationCardProps> = ({
         {/* Rating and Reviews */}
         <View style={styles.ratingRow}>
           <Ionicons name="star" size={14} color={theme.colors.accent} />
-          <Text style={styles.ratingScore}>
-            {location?.averageRating ? location.averageRating.toFixed(1) : "5.0"}
-          </Text>
+          <Text style={styles.ratingScore}>{ratingText}</Text>
           {location.reviewCount ? (
             <Text style={styles.reviewCount}>({location.reviewCount})</Text>
           ) : null}
