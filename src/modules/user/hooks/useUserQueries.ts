@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { userService } from "../services/userService";
 import {
   ChangePasswordPayload,
+  NotificationListResponse,
   OwnerRequestPayload,
   UpdateCurrentUserPayload,
   User,
@@ -11,7 +12,9 @@ import { useAuthStore } from "@/shared/stores/authStore";
 export const userKeys = {
   all: ["user"] as const,
   me: () => [...userKeys.all, "me"] as const,
-  notifications: () => [...userKeys.all, "notifications"] as const,
+  notificationsRoot: () => [...userKeys.all, "notifications"] as const,
+  notifications: (userId?: number | null) =>
+    [...userKeys.all, "notifications", userId ?? "guest"] as const,
 };
 
 export const useCurrentUser = (enabled = true) => {
@@ -57,10 +60,12 @@ export const useOwnerRequest = () => {
 };
 
 export const useNotifications = (enabled = true) => {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   return useQuery({
-    queryKey: userKeys.notifications(),
+    queryKey: userKeys.notifications(userId),
     queryFn: () => userService.getMyNotifications(),
-    enabled,
+    enabled: enabled && isAuthenticated && Boolean(userId),
   });
 };
 
@@ -68,8 +73,46 @@ export const useMarkNotificationRead = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => userService.markNotificationRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: userKeys.notifications() });
+    onMutate: () => ({
+      activeUserId: useAuthStore.getState().user?.id ?? null,
+    }),
+    onSuccess: (updatedItem, id, context) => {
+      const auth = useAuthStore.getState();
+      const activeUserId = context?.activeUserId;
+      if (!auth.isAuthenticated || !activeUserId || auth.user?.id !== activeUserId) {
+        return;
+      }
+
+      const key = userKeys.notifications(activeUserId);
+      queryClient.setQueryData<NotificationListResponse>(key, (prev) => {
+        if (!prev) return prev;
+        let wasUnread = false;
+        const items = prev.items.map((item) => {
+          if (item.id !== id) return item;
+          if (!item.isRead) wasUnread = true;
+          return { ...item, ...updatedItem, isRead: true };
+        });
+        return {
+          items,
+          unreadCount: wasUnread
+            ? Math.max(0, prev.unreadCount - 1)
+            : prev.unreadCount,
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: key });
+    },
+    onError: (error, _id, context) => {
+      const auth = useAuthStore.getState();
+      const activeUserId = context?.activeUserId;
+      if (!auth.isAuthenticated || !activeUserId || auth.user?.id !== activeUserId) {
+        return;
+      }
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 403 || status === 404) {
+        void queryClient.invalidateQueries({
+          queryKey: userKeys.notifications(activeUserId),
+        });
+      }
     },
   });
 };

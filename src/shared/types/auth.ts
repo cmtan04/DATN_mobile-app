@@ -136,12 +136,45 @@ export interface OwnerRegisterResponse {
   ownerRequestStatus: number;
 }
 
+export type NotificationType =
+  | "BOOKING_CREATED"
+  | "PAYMENT_SUCCEEDED"
+  | "HOLD_EXPIRED"
+  | "BOOKING_CANCELLED"
+  | "REFUND_REQUESTED"
+  | "REVIEW_REPLIED"
+  | "OWNER_APPLICATION_SUBMITTED"
+  | "OWNER_APPLICATION_DECIDED";
+
 export interface NotificationItem {
   id: number;
   title: string;
   message: string;
   userId: number;
+  type?: NotificationType | (string & {});
   isRead: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  unreadCount: number;
+}
+
+export type DeviceTokenPlatform = "android" | "ios";
+
+export interface RegisterDeviceTokenRequest {
+  token: string;
+  platform: DeviceTokenPlatform;
+  provider: "fcm";
+}
+
+export interface RegisterDeviceTokenResponse {
+  id: number;
+  userId: number;
+  platform: DeviceTokenPlatform | "web";
+  provider: "fcm" | "legacy";
   createdAt: string;
   updatedAt: string;
 }

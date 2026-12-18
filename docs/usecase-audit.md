@@ -11,8 +11,8 @@
 
 | Status | Count | Use Cases |
 | :--- | :---: | :--- |
-| **`PASS`** | **8** | `UC-01.1`, `UC-01.2`, `UC-01.3`, `UC-01.4`, `UC-01.5`, `UC-01.6`, `UC-01.7`, `UC-03.5` |
-| **`PARTIAL`** | **10** | `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`, `UC-03.2`, `UC-04.1`, `UC-04.2`, `UC-04.3`, `UC-04.4`, `UC-04.5` |
+| **`PASS`** | **11** | `UC-01.1`, `UC-01.2`, `UC-01.3`, `UC-01.4`, `UC-01.5`, `UC-01.6`, `UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.5` |
+| **`PARTIAL`** | **7** | `UC-03.1`, `UC-03.2`, `UC-04.1`, `UC-04.2`, `UC-04.3`, `UC-04.4`, `UC-04.5` |
 | **`MISMATCH`** | **2** | `UC-03.4`, `UC-05.1` |
 | **`MISSING`** | **4** | `UC-03.3`, `UC-06.1`, `UC-06.2`, `UC-06.3` |
 | **`N/A`** | **22** | `UC-02.3`, `UC-05.2`, `UC-05.3`, `UC-06.4`, `UC-07.1`–`UC-07.7`, `UC-08.1`–`UC-08.3`, `UC-09.1`–`UC-09.4`, `UC-10.1`–`UC-10.4` |
@@ -71,29 +71,25 @@
 ## UC-02: Quản lý thông báo
 
 ### `UC-02.1`: Xem danh sách thông báo cá nhân
-- **Status**: `[PARTIAL]`
-- **Main Flow**:
-  - **Works**: `NotificationsScreen` (`GET /notifications/me`) renders list, pull-to-refresh, unread indicators.
-  - **Fails**: `HomeScreen:95-106` shows hardcoded red dot regardless of unread count and lacks guest guard; tapping item in `NotificationsScreen` doesn't navigate.
-- **Alt/Exception Flows**: `2a` (empty): **PASS**.
-- **Gap Ref**: `MOB-18`, `MOB-12`
+- **Status**: `[PASS]`
+- **Main Flow**: `userService.getMyNotifications()` calls `GET /notifications/me` with `includeUnreadCount=true` (normalized via `normalizeNotificationListResponse`); `useNotifications` scopes `userKeys.notifications(userId)` and gates on `isAuthenticated && Boolean(userId)`; `HomeScreen` renders server `unreadCount` badge (`> 0`, `99+` cap) and guards guest taps to `Auth -> SignIn`; `NotificationsScreen` renders newest-first items with 8 event labels + `"Chung"` fallback (`getNotificationTypeLabel`), loading, empty (`"Chưa có thông báo nào"`), error + retry, pull-to-refresh, and guest/session-expiry guard; `logoutCleanupHandler` (`queryClient.clear()`) prevents cross-account leakage.
+- **Alt/Exception Flows**: `1a` (guest blocked), `2a` (empty), `3a` (fetch/refresh error + retry): **PASS**.
+- **Verification**: `notificationUtils.test.ts`, `HomeScreen.notifications.test.tsx`, `NotificationsScreen.test.tsx`, `e2e/uc02-notifications.e2e.test.tsx`, and `e2e/uc02-live-fullstack.e2e.test.tsx` (`LIVE_E2E=1` HTTP+MySQL against `be-datn` UC-02).
 
 ### `UC-02.2`: Đánh dấu thông báo đã đọc
-- **Status**: `[PARTIAL]`
-- **Main Flow**: `NotificationsScreen` (`PATCH /notifications/:id/read`) updates read state, **but** Home bell badge stays hardcoded.
-- **Alt/Exception Flows**: `2a` (missing/not owned): **FAIL / SILENT** (no `onError` feedback).
-- **Gap Ref**: `MOB-18`, `NEW`
+- **Status**: `[PASS]`
+- **Main Flow**: `NotificationsScreen.handlePressItem` guards against already-read (`item.isRead`) and in-flight taps (`pendingIdsRef` + `pendingIds`), preventing duplicate `PATCH /notifications/:id/read` calls; `useMarkNotificationRead` captures `activeUserId`, guards against logout/account switch, updates `isRead: true` & clamps `unreadCount` (`Math.max(0, unreadCount - 1)`) only in `onSuccess`, and invalidates `userKeys.notifications(activeUserId)`.
+- **Alt/Exception Flows**: `2a` (`403`/`404` & `400`/network): **PASS** — keeps unread state, displays dismissible inline error banner via `extractApiErrorMessage`, and triggers `userKeys.notifications(activeUserId)` resync on `403`/`404`.
+- **Verification**: `NotificationsScreen.test.tsx`, `e2e/uc02-notifications.e2e.test.tsx`, and `e2e/uc02-live-fullstack.e2e.test.tsx`.
 
 ### `UC-02.3`: Nhận thông báo thời gian thực (SSE Web Stream)
 - **Status**: `[N/A]` (Desktop Web & Web CMS only)
 
 ### `UC-02.4`: Đăng ký thiết bị nhận thông báo (FCM Device Token)
-- **Status**: `[PARTIAL]`
-- **Main Flow**:
-  - **Works**: `usePushNotifications` registers `expo-notifications` token (`POST /notifications/device-token`) and invalidates queries on receipt.
-  - **Fails**: Missing `getLastNotificationResponseAsync()` for cold start; routes any `bookingCode` blindly to `BookingTicket`; `app.json` lacks `googleServicesFile` / iOS capability; logout doesn't deregister.
-- **Alt/Exception Flows**: `1a` (denied permission): **PASS**.
-- **Gap Ref**: `MOB-12`, `MOB-19`, `MOB-24`
+- **Status**: `[PASS]`
+- **Main Flow**: `registerForPushNotificationsAsync` validates physical device, Android channel, notification permission, `typeof token === "string"`, trimmed `1..512` length, and persists locally in `secureStorage`; `syncDeviceTokenWithBackend` validates `android`/`ios` and posts `{ token, platform, provider: "fcm" }` to `POST /notifications/device-token` without logging raw tokens; `RootNavigator` passes `onReady` (`isNavigationReady`) to `usePushNotifications`, which guards foreground invalidation (`userKeys.notificationsRoot()`, `bookingKeys.myBookingsRoot()`) on live `isAuthenticated`, processes cold-start `getLastNotificationResponseAsync()` once when `!isLoading && isNavigationReady && navigationRef.isReady()`, and routes via `resolveNotificationNavigationTarget` (only `PAYMENT_SUCCEEDED` + `bookingCode` -> `BookingTicket`; `BOOKING_CREATED`/`BOOKING_CANCELLED`/`HOLD_EXPIRED`/`REFUND_REQUESTED` -> `MyBookings`; `OWNER_APPLICATION_DECIDED` -> `OwnerRequest`; unauthenticated -> `Auth -> SignIn`); logout clears `fcmPushToken` via `secureStorage.clearAllSessionData()` (`app.json` untouched per `C-01`).
+- **Alt/Exception Flows**: `1a` (denied permission / simulator / missing Firebase config): **PASS** (graceful `null` return with `0` backend registration calls).
+- **Verification**: `notificationNavigation.test.ts`, `pushNotificationService.test.ts`, `usePushNotifications.test.tsx`, `e2e/uc02-notifications.e2e.test.tsx`, and `e2e/uc02-live-fullstack.e2e.test.tsx`.
 
 ---
 

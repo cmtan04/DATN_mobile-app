@@ -1,0 +1,311 @@
+import React from "react";
+import { View, Text } from "react-native";
+import { describe, it, expect, jest, beforeEach } from "@jest/globals";
+import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
+import { NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { NotificationsScreen } from "./NotificationsScreen";
+import { axiosClient } from "@/shared/api/axiosClient";
+import { useAuthStore } from "@/shared/stores/authStore";
+import { RootStackParamList } from "@/app/navigation/types";
+import { NotificationItem } from "@/shared/types";
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+const StubAuth = () => (
+  <View>
+    <Text>AUTH_SIGNIN_STUB</Text>
+  </View>
+);
+
+const makeNotification = (overrides: Partial<NotificationItem> = {}): NotificationItem => ({
+  id: 1,
+  userId: 10,
+  type: "PAYMENT_SUCCEEDED",
+  title: "Thanh toán thành công",
+  message: "Đơn BK-101 đã được xác nhận.",
+  isRead: false,
+  createdAt: "2026-12-18T03:00:00.000Z",
+  updatedAt: "2026-12-18T03:00:00.000Z",
+  ...overrides,
+});
+
+const createTestQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
+  });
+
+const renderNotifications = (qc: QueryClient) =>
+  render(
+    <QueryClientProvider client={qc}>
+      <NavigationContainer>
+        <Stack.Navigator initialRouteName="Notifications">
+          <Stack.Screen name="Notifications" component={NotificationsScreen} />
+          <Stack.Screen name="Auth" component={StubAuth} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </QueryClientProvider>
+  );
+
+describe("NotificationsScreen UC-02.1", () => {
+  beforeEach(() => {
+    jest.restoreAllMocks();
+    act(() => {
+      useAuthStore.setState({
+        user: { id: 10, email: "cust@example.com", userRole: 2 },
+        isAuthenticated: true,
+        isLoading: false,
+      });
+    });
+  });
+
+  it("blocks unauthenticated guest fetches and navigates to Auth SignIn on CTA tap", async () => {
+    act(() => {
+      useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: false });
+    });
+    const getSpy = jest.spyOn(axiosClient, "get");
+
+    const tree = renderNotifications(createTestQueryClient());
+    expect(tree.getByText(/Vui lòng đăng nhập/i)).toBeTruthy();
+    expect(getSpy).not.toHaveBeenCalled();
+
+    fireEvent.press(tree.getByTestId("notifications-signin-button"));
+    await waitFor(() => expect(tree.getByText("AUTH_SIGNIN_STUB")).toBeTruthy());
+  });
+
+  it("transitions cleanly to guest prompt when session expires while mounted", async () => {
+    jest.spyOn(axiosClient, "get").mockResolvedValueOnce({
+      data: {
+        items: [makeNotification()],
+        unreadCount: 1,
+      },
+    } as never);
+
+    const tree = renderNotifications(createTestQueryClient());
+    await waitFor(() => expect(tree.getByText("Đơn BK-101 đã được xác nhận.")).toBeTruthy());
+
+    act(() => {
+      useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: false });
+    });
+
+    await waitFor(() => expect(tree.getByTestId("notifications-signin-button")).toBeTruthy());
+    expect(tree.queryByText("Đơn BK-101 đã được xác nhận.")).toBeNull();
+  });
+
+  it("renders newest-first items, category labels with Chung fallback, and loading state", async () => {
+    let resolveFetch!: (val: unknown) => void;
+    jest.spyOn(axiosClient, "get").mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveFetch = resolve;
+      }) as never
+    );
+
+    const tree = renderNotifications(createTestQueryClient());
+    expect(tree.getByTestId("notifications-loading")).toBeTruthy();
+
+    resolveFetch({
+      data: {
+        items: [
+          makeNotification({
+            id: 22,
+            type: "PAYMENT_SUCCEEDED",
+            title: "Mới nhất",
+            message: "Nội dung mới",
+            isRead: false,
+          }),
+          makeNotification({
+            id: 21,
+            type: "UNKNOWN_EVENT",
+            title: "Thông báo cũ",
+            message: "Nội dung cũ",
+            isRead: true,
+          }),
+        ],
+        unreadCount: 1,
+      },
+    });
+
+    await waitFor(() => expect(tree.getByText("Mới nhất")).toBeTruthy());
+    expect(tree.getByText("Thanh toán thành công")).toBeTruthy();
+    expect(tree.getByText("Chung")).toBeTruthy();
+    expect(tree.getByTestId("notification-unread-dot-22")).toBeTruthy();
+    expect(tree.queryByTestId("notification-unread-dot-21")).toBeNull();
+  });
+
+  it("renders empty state when account has no notifications", async () => {
+    jest.spyOn(axiosClient, "get").mockResolvedValueOnce({
+      data: { items: [], unreadCount: 0 },
+    } as never);
+
+    const tree = renderNotifications(createTestQueryClient());
+    await waitFor(() => expect(tree.getByText("Chưa có thông báo nào")).toBeTruthy());
+  });
+
+  it("renders error state with retry CTA on initial fetch failure and recovers on retry", async () => {
+    const getSpy = jest
+      .spyOn(axiosClient, "get")
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValueOnce({
+        data: {
+          items: [makeNotification({ id: 5, title: "Sau khi thử lại" })],
+          unreadCount: 1,
+        },
+      } as never);
+
+    const tree = renderNotifications(createTestQueryClient());
+    await waitFor(() => expect(tree.getByTestId("notifications-retry-button")).toBeTruthy());
+    expect(tree.getByText(/Không thể tải thông báo/i)).toBeTruthy();
+
+    fireEvent.press(tree.getByTestId("notifications-retry-button"));
+    await waitFor(() => expect(tree.getByText("Sau khi thử lại")).toBeTruthy());
+    expect(getSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("preserves cached items and shows dismissible inline error banner when refresh fails", async () => {
+    jest
+      .spyOn(axiosClient, "get")
+      .mockResolvedValueOnce({
+        data: {
+          items: [makeNotification({ id: 9, title: "Cached Item" })],
+          unreadCount: 1,
+        },
+      } as never)
+      .mockRejectedValueOnce({
+        response: { data: { message: "Máy chủ tạm gián đoạn" } },
+      });
+
+    const tree = renderNotifications(createTestQueryClient());
+    await waitFor(() => expect(tree.getByText("Cached Item")).toBeTruthy());
+
+    const list = tree.getByTestId("notifications-list");
+    await act(async () => {
+      await list.props.refreshControl.props.onRefresh();
+    });
+
+    await waitFor(() =>
+      expect(tree.getByText("Máy chủ tạm gián đoạn")).toBeTruthy()
+    );
+    expect(tree.getByText("Cached Item")).toBeTruthy();
+  });
+});
+
+describe("NotificationsScreen UC-02.2 mark read & error resync", () => {
+  beforeEach(() => {
+    jest.restoreAllMocks();
+    act(() => {
+      useAuthStore.setState({
+        user: { id: 10, email: "cust@example.com", userRole: 2 },
+        isAuthenticated: true,
+        isLoading: false,
+      });
+    });
+  });
+
+  it("marks unread item read once, decrements unreadCount by 1, and ignores repeated taps", async () => {
+    const item = makeNotification({ id: 31, isRead: false, title: "Chưa đọc 31" });
+    jest
+      .spyOn(axiosClient, "get")
+      .mockResolvedValueOnce({
+        data: { items: [item], unreadCount: 2 },
+      } as never)
+      .mockResolvedValue({
+        data: { items: [{ ...item, isRead: true }], unreadCount: 1 },
+      } as never);
+
+    let resolvePatch!: (v: unknown) => void;
+    const patchSpy = jest.spyOn(axiosClient, "patch").mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolvePatch = resolve;
+      }) as never
+    );
+
+    const qc = createTestQueryClient();
+    const tree = renderNotifications(qc);
+    await waitFor(() => expect(tree.getByText("Chưa đọc 31")).toBeTruthy());
+
+    // Rapid double tap while request is in flight -> only 1 PATCH call
+    fireEvent.press(tree.getByTestId("notification-item-31"));
+    fireEvent.press(tree.getByTestId("notification-item-31"));
+    await waitFor(() => expect(patchSpy).toHaveBeenCalledTimes(1));
+    expect(patchSpy).toHaveBeenCalledWith("/notifications/31/read");
+
+    await act(async () => {
+      resolvePatch({ data: { ...item, isRead: true } });
+    });
+
+    await waitFor(() => {
+      const cached = qc.getQueryData<{ items: NotificationItem[]; unreadCount: number }>([
+        "user",
+        "notifications",
+        10,
+      ]);
+      expect(cached?.unreadCount).toBe(1);
+      expect(cached?.items[0]?.isRead).toBe(true);
+    });
+    expect(tree.queryByTestId("notification-unread-dot-31")).toBeNull();
+
+    // Subsequent tap on already-read item -> 0 extra PATCH calls
+    fireEvent.press(tree.getByTestId("notification-item-31"));
+    expect(patchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps item unread and shows dismissible error banner on 400/network failure without resyncing", async () => {
+    const item = makeNotification({ id: 41, isRead: false, title: "Lỗi mạng 41" });
+    const getSpy = jest.spyOn(axiosClient, "get").mockResolvedValueOnce({
+      data: { items: [item], unreadCount: 1 },
+    } as never);
+    jest.spyOn(axiosClient, "patch").mockRejectedValueOnce({
+      response: { status: 400, data: { message: "Mã thông báo không hợp lệ" } },
+    });
+
+    const qc = createTestQueryClient();
+    const tree = renderNotifications(qc);
+    await waitFor(() => expect(tree.getByText("Lỗi mạng 41")).toBeTruthy());
+
+    fireEvent.press(tree.getByTestId("notification-item-41"));
+
+    await waitFor(() =>
+      expect(tree.getByText("Mã thông báo không hợp lệ")).toBeTruthy()
+    );
+    expect(tree.getByTestId("notification-unread-dot-41")).toBeTruthy();
+    expect(getSpy).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(tree.getByTestId("notifications-error-dismiss"));
+    expect(tree.queryByTestId("notifications-error-banner")).toBeNull();
+  });
+
+  it.each([403, 404])(
+    "preserves unread state, shows error banner, and triggers list resync on %s",
+    async (status) => {
+      const item = makeNotification({ id: 51, isRead: false, title: "Mục không khớp" });
+      const getSpy = jest
+        .spyOn(axiosClient, "get")
+        .mockResolvedValueOnce({
+          data: { items: [item], unreadCount: 1 },
+        } as never)
+        .mockResolvedValueOnce({
+          data: { items: [], unreadCount: 0 },
+        } as never);
+
+      jest.spyOn(axiosClient, "patch").mockRejectedValueOnce({
+        response: {
+          status,
+          data: { message: status === 403 ? "Không có quyền truy cập" : "Thông báo không tồn tại" },
+        },
+      });
+
+      const qc = createTestQueryClient();
+      const tree = renderNotifications(qc);
+      await waitFor(() => expect(tree.getByText("Mục không khớp")).toBeTruthy());
+
+      fireEvent.press(tree.getByTestId("notification-item-51"));
+
+      await waitFor(() => expect(getSpy).toHaveBeenCalledTimes(2));
+      expect(tree.getByTestId("notifications-error-banner")).toBeTruthy();
+    }
+  );
+});

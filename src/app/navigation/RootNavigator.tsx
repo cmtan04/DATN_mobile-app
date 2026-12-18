@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { View, ActivityIndicator, StyleSheet, Text } from "react-native";
 import {
   NavigationContainer,
@@ -37,8 +37,9 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const RootNavigator: React.FC = () => {
   const { isLoading } = useAuthStore();
+  const [isNavigationReady, setIsNavigationReady] = useState(false);
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
-  usePushNotifications(navigationRef);
+  usePushNotifications(navigationRef, isNavigationReady);
 
   if (isLoading) {
     return (
@@ -50,7 +51,10 @@ export const RootNavigator: React.FC = () => {
   }
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={() => setIsNavigationReady(true)}
+    >
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: theme.colors.surface },

@@ -10,6 +10,7 @@ export const bookingKeys = {
   all: ["bookings"] as const,
   availableRooms: (params: GetAvailableRoomsRequest) =>
     [...bookingKeys.all, "availableRooms", params] as const,
+  myBookingsRoot: () => [...bookingKeys.all, "me"] as const,
   myBookings: (params?: GetUserBookingsParams) =>
     [...bookingKeys.all, "me", params] as const,
 };
