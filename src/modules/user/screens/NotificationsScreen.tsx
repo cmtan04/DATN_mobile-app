@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -9,88 +9,230 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { theme } from "@/app/theme";
+import { RootStackParamList } from "@/app/navigation/types";
+import { useAuthStore } from "@/shared/stores/authStore";
 import { NotificationItem } from "@/shared/types";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import {
   useMarkNotificationRead,
   useNotifications,
 } from "../hooks/useUserQueries";
+import { getNotificationTypeLabel } from "../utils/notificationUtils";
 
 export const NotificationsScreen: React.FC = () => {
-  const { data: items = [], isLoading, isRefetching, refetch } =
-    useNotifications();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const {
+    data,
+    error,
+    isError,
+    isLoading,
+    isRefetching,
+    refetch,
+  } = useNotifications();
   const markRead = useMarkNotificationRead();
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
+  const pendingIdsRef = useRef<Set<number>>(new Set());
 
-  const handlePressItem = (item: NotificationItem) => {
-    if (!item.isRead) {
-      markRead.mutate(item.id);
+  const items = data?.items ?? [];
+
+  useEffect(() => {
+    pendingIdsRef.current.clear();
+    setPendingIds(new Set());
+    setErrorBanner(null);
+  }, [isAuthenticated, userId]);
+
+  const handleRefresh = async () => {
+    setErrorBanner(null);
+    const result = await refetch();
+    if (result.isError) {
+      setErrorBanner(
+        extractApiErrorMessage(
+          result.error,
+          "Không thể tải thông báo. Vui lòng thử lại."
+        )
+      );
     }
   };
 
-  if (isLoading) {
+  const handlePressItem = (item: NotificationItem) => {
+    if (item.isRead || pendingIdsRef.current.has(item.id)) {
+      return;
+    }
+    setErrorBanner(null);
+    pendingIdsRef.current.add(item.id);
+    setPendingIds(new Set(pendingIdsRef.current));
+    markRead
+      .mutateAsync(item.id)
+      .catch((err) => {
+        setErrorBanner(
+          extractApiErrorMessage(
+            err,
+            "Không thể đánh dấu đã đọc thông báo. Vui lòng thử lại."
+          )
+        );
+      })
+      .finally(() => {
+        pendingIdsRef.current.delete(item.id);
+        setPendingIds(new Set(pendingIdsRef.current));
+      });
+  };
+
+  if (!isAuthenticated) {
     return (
       <View style={styles.centerBox}>
+        <Ionicons
+          name="notifications-outline"
+          size={56}
+          color={theme.colors.mutedForeground}
+        />
+        <Text style={styles.emptyText}>
+          Vui lòng đăng nhập để xem thông báo cá nhân
+        </Text>
+        <TouchableOpacity
+          testID="notifications-signin-button"
+          style={styles.actionButton}
+          onPress={() => navigation.navigate("Auth", { screen: "SignIn" })}
+        >
+          <Text style={styles.actionButtonText}>Đăng nhập</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (isLoading && !data) {
+    return (
+      <View testID="notifications-loading" style={styles.centerBox}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
       </View>
     );
   }
 
-  return (
-    <FlatList
-      style={styles.container}
-      contentContainerStyle={
-        items.length === 0 ? styles.emptyContent : styles.listContent
-      }
-      data={items}
-      keyExtractor={(item) => String(item.id)}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefetching}
-          onRefresh={() => refetch()}
-          colors={[theme.colors.primary]}
+  if (isError && !data) {
+    return (
+      <View style={styles.centerBox}>
+        <Ionicons
+          name="alert-circle-outline"
+          size={56}
+          color={theme.colors.danger}
         />
-      }
-      renderItem={({ item }) => (
+        <Text style={styles.errorTitle}>
+          {extractApiErrorMessage(
+            error,
+            "Không thể tải thông báo. Vui lòng thử lại."
+          )}
+        </Text>
         <TouchableOpacity
-          style={[styles.card, !item.isRead && styles.cardUnread]}
-          onPress={() => handlePressItem(item)}
+          testID="notifications-retry-button"
+          style={styles.actionButton}
+          onPress={() => {
+            void handleRefresh();
+          }}
         >
-          <View style={styles.iconBox}>
-            <Ionicons
-              name={item.isRead ? "notifications-outline" : "notifications"}
-              size={22}
-              color={
-                item.isRead
-                  ? theme.colors.mutedForeground
-                  : theme.colors.primary
-              }
-            />
-          </View>
-          <View style={styles.body}>
-            <View style={styles.titleRow}>
-              <Text style={styles.title} numberOfLines={1}>
-                {item.title}
-              </Text>
-              {!item.isRead && <View style={styles.unreadDot} />}
-            </View>
-            <Text style={styles.message}>{item.message}</Text>
-            <Text style={styles.time}>
-              {new Date(item.createdAt).toLocaleString("vi-VN")}
-            </Text>
-          </View>
+          <Text style={styles.actionButtonText}>Thử lại</Text>
         </TouchableOpacity>
-      )}
-      ListEmptyComponent={
-        <View style={styles.centerBox}>
-          <Ionicons
-            name="notifications-off-outline"
-            size={56}
-            color={theme.colors.mutedForeground}
-          />
-          <Text style={styles.emptyText}>Chưa có thông báo nào</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {errorBanner && (
+        <View testID="notifications-error-banner" style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>{errorBanner}</Text>
+          <TouchableOpacity
+            testID="notifications-error-dismiss"
+            onPress={() => setErrorBanner(null)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="close" size={18} color={theme.colors.danger} />
+          </TouchableOpacity>
         </View>
-      }
-    />
+      )}
+      <FlatList
+        testID="notifications-list"
+        style={styles.container}
+        contentContainerStyle={
+          items.length === 0 ? styles.emptyContent : styles.listContent
+        }
+        data={items}
+        keyExtractor={(item) => String(item.id)}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => {
+              void handleRefresh();
+            }}
+            colors={[theme.colors.primary]}
+          />
+        }
+        renderItem={({ item }) => {
+          const isPending = pendingIds.has(item.id);
+          return (
+            <TouchableOpacity
+              testID={`notification-item-${item.id}`}
+              style={[
+                styles.card,
+                !item.isRead && styles.cardUnread,
+                isPending && styles.cardPending,
+              ]}
+              onPress={() => handlePressItem(item)}
+              disabled={isPending}
+            >
+              <View style={styles.iconBox}>
+                <Ionicons
+                  name={item.isRead ? "notifications-outline" : "notifications"}
+                  size={22}
+                  color={
+                    item.isRead
+                      ? theme.colors.mutedForeground
+                      : theme.colors.primary
+                  }
+                />
+              </View>
+              <View style={styles.body}>
+                <View style={styles.metaRow}>
+                  <View style={styles.typeChip}>
+                    <Text style={styles.typeChipText}>
+                      {getNotificationTypeLabel(item.type)}
+                    </Text>
+                  </View>
+                  {!item.isRead && (
+                    <View
+                      testID={`notification-unread-dot-${item.id}`}
+                      style={styles.unreadDot}
+                    />
+                  )}
+                </View>
+                <Text style={styles.title} numberOfLines={2}>
+                  {item.title}
+                </Text>
+                <Text style={styles.message}>{item.message}</Text>
+                <Text style={styles.time}>
+                  {new Date(item.createdAt).toLocaleString("vi-VN")}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        }}
+        ListEmptyComponent={
+          <View style={styles.centerBox}>
+            <Ionicons
+              name="notifications-off-outline"
+              size={56}
+              color={theme.colors.mutedForeground}
+            />
+            <Text style={styles.emptyText}>Chưa có thông báo nào</Text>
+          </View>
+        }
+      />
+    </View>
   );
 };
 
@@ -117,6 +259,45 @@ const styles = StyleSheet.create({
     ...theme.typography.bodyLarge,
     color: theme.colors.mutedForeground,
     marginTop: theme.spacing.md,
+    textAlign: "center",
+  },
+  errorTitle: {
+    ...theme.typography.bodyLarge,
+    color: theme.colors.danger,
+    marginTop: theme.spacing.md,
+    textAlign: "center",
+  },
+  actionButton: {
+    marginTop: theme.spacing.lg,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing.xl,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.md,
+  },
+  actionButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.spacing.sm,
+    marginHorizontal: theme.spacing.lg,
+    marginTop: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.md,
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+  },
+  errorBannerText: {
+    flex: 1,
+    color: theme.colors.danger,
+    fontSize: 13,
+    fontWeight: "500",
   },
   card: {
     flexDirection: "row",
@@ -130,6 +311,9 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderLeftColor: theme.colors.primary,
   },
+  cardPending: {
+    opacity: 0.7,
+  },
   iconBox: {
     width: 40,
     height: 40,
@@ -141,15 +325,27 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
   },
-  titleRow: {
+  metaRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  typeChip: {
+    alignSelf: "flex-start",
+    backgroundColor: theme.colors.secondary,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: theme.radius.sm,
+  },
+  typeChipText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: theme.colors.primary,
   },
   title: {
     ...theme.typography.h3,
     color: theme.colors.foreground,
-    flex: 1,
   },
   unreadDot: {
     width: 8,

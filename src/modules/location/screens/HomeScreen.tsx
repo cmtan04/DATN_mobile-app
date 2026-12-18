@@ -16,6 +16,10 @@ import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { useAuthStore } from "@/shared/stores/authStore";
 import {
+  useNotifications,
+} from "@/modules/user/hooks/useUserQueries";
+import { formatUnreadBadgeCount } from "@/modules/user/utils/notificationUtils";
+import {
   useLocationsQuery,
   useLocationTypesQuery,
   useToggleFavoriteMutation,
@@ -28,6 +32,11 @@ export const HomeScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const user = useAuthStore((state) => state.user);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const { data: notificationData } = useNotifications();
+  const badgeText = isAuthenticated
+    ? formatUnreadBadgeCount(notificationData?.unreadCount)
+    : null;
 
   const {
     data: categories = [],
@@ -93,8 +102,16 @@ export const HomeScreen: React.FC = () => {
           </View>
 
           <TouchableOpacity
+            testID="home-notification-bell"
+            accessibilityLabel="Thông báo"
             activeOpacity={0.8}
-            onPress={() => navigation.navigate("Notifications")}
+            onPress={() => {
+              if (!isAuthenticated) {
+                navigation.navigate("Auth", { screen: "SignIn" });
+                return;
+              }
+              navigation.navigate("Notifications");
+            }}
             style={styles.notificationButton}
           >
             <Ionicons
@@ -102,7 +119,19 @@ export const HomeScreen: React.FC = () => {
               size={22}
               color={theme.colors.foreground}
             />
-            <View style={styles.notificationBadge} />
+            {badgeText !== null && (
+              <View
+                testID="home-notification-badge"
+                style={styles.notificationBadge}
+              >
+                <Text
+                  testID="home-notification-badge-text"
+                  style={styles.notificationBadgeText}
+                >
+                  {badgeText}
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -217,12 +246,20 @@ const styles = StyleSheet.create({
   },
   notificationBadge: {
     position: "absolute",
-    top: 10,
-    right: 11,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: 4,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
     backgroundColor: theme.colors.danger,
+  },
+  notificationBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
   },
   searchCard: {
     flexDirection: "row",

@@ -3,10 +3,12 @@ import { uploadImageToCloudinary } from "@/shared/services/mediaUpload";
 import {
   ChangePasswordPayload,
   NotificationItem,
+  NotificationListResponse,
   OwnerRequestPayload,
   UpdateCurrentUserPayload,
   User,
 } from "@/shared/types";
+import { normalizeNotificationListResponse } from "../utils/notificationUtils";
 
 export const userService = {
   getMe: async (): Promise<User> => {
@@ -37,11 +39,12 @@ export const userService = {
     return response.data;
   },
 
-  getMyNotifications: async (): Promise<NotificationItem[]> => {
-    const response = await axiosClient.get<NotificationItem[]>(
-      "/notifications/me"
+  getMyNotifications: async (): Promise<NotificationListResponse> => {
+    const response = await axiosClient.get<NotificationListResponse | NotificationItem[]>(
+      "/notifications/me",
+      { params: { includeUnreadCount: true } }
     );
-    return response.data;
+    return normalizeNotificationListResponse(response.data);
   },
 
   markNotificationRead: async (id: number): Promise<NotificationItem> => {
