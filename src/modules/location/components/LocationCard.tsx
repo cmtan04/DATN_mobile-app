@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
+import { resolveMediaUrl } from "@/shared/utils/media";
 import { LocationItem } from "../types";
 
 interface LocationCardProps {
@@ -34,10 +35,16 @@ export const LocationCard: React.FC<LocationCardProps> = ({
   const isGrid = variant === "grid";
   const defaultImage =
     "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=800&q=80";
-  const imageUrl = location.thumbnailMedia?.url || defaultImage;
+  const imageUrl =
+    resolveMediaUrl(location.thumbnailMedia?.url) || defaultImage;
 
   const ratingVal = Number(location?.averageRating);
-  const ratingText = !isNaN(ratingVal) && ratingVal > 0 ? ratingVal.toFixed(1) : "5.0";
+  const ratingText =
+    !isNaN(ratingVal) && ratingVal > 0
+      ? ratingVal.toFixed(1)
+      : "Chưa có đánh giá";
+  const isUnavailable =
+    location.isActive === false || location.isLocked === true;
 
   return (
     <TouchableOpacity
@@ -51,7 +58,12 @@ export const LocationCard: React.FC<LocationCardProps> = ({
     >
       {/* Cover Image Container */}
       <View style={[styles.imageWrapper, isGrid ? styles.gridImage : styles.listImage]}>
-        <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+        <Image
+          testID="location-card-image"
+          source={{ uri: imageUrl }}
+          style={styles.image}
+          resizeMode="cover"
+        />
 
         {/* Badge Loại Hình */}
         {location.type?.name ? (
@@ -62,8 +74,18 @@ export const LocationCard: React.FC<LocationCardProps> = ({
           </View>
         ) : null}
 
+        {/* Badge Trạng Thái Ngừng Hoạt Động / Khóa */}
+        {isUnavailable ? (
+          <View style={styles.unavailableBadge}>
+            <Text style={styles.unavailableBadgeText}>
+              Hiện không khả dụng
+            </Text>
+          </View>
+        ) : null}
+
         {/* Favorite Heart Button */}
         <TouchableOpacity
+          testID="location-card-heart-btn"
           activeOpacity={0.8}
           onPress={() => {
             onToggleFavorite?.();
@@ -168,6 +190,20 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0.5,
+  },
+  unavailableBadge: {
+    position: "absolute",
+    bottom: theme.spacing.sm,
+    left: theme.spacing.sm,
+    backgroundColor: "rgba(185, 28, 28, 0.9)",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: theme.radius.sm,
+  },
+  unavailableBadgeText: {
+    color: "#ffffff",
+    fontSize: 11,
+    fontWeight: "700",
   },
   heartButton: {
     position: "absolute",

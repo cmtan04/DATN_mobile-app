@@ -1,5 +1,8 @@
-import { axiosClient } from "@/shared/api/axiosClient";
-import { GetLocationsResponse } from "@/modules/location/types";
+import { locationCatalog } from "@/shared/api/locationCatalog";
+import {
+  GetLocationsResponse,
+  LocationRadiusSearchParam,
+} from "@/shared/types/location";
 import {
   GOONG_API_KEY,
   LOCATIONIQ_API_KEY,
@@ -92,23 +95,14 @@ export const mapService = {
   /**
    * Lấy danh sách homestay trong bán kính xung quanh tọa độ tâm
    */
-  getNearbyLocations: async (params: {
-    lat: number;
-    lng: number;
-    radiusKm: number;
-    page?: number;
-    limit?: number;
-  }): Promise<GetLocationsResponse> => {
-    const response = await axiosClient.get<GetLocationsResponse>("/locations", {
-      params: {
-        lat: params.lat,
-        lng: params.lng,
-        radiusKm: params.radiusKm,
-        page: params.page ?? 1,
-        limit: params.limit ?? 50,
-      },
+  getNearbyLocations: async (
+    params: LocationRadiusSearchParam
+  ): Promise<GetLocationsResponse> => {
+    return locationCatalog.getLocations({
+      ...params,
+      page: params.page ?? 1,
+      limit: params.limit ?? 50,
     });
-    return response.data;
   },
 
   /**

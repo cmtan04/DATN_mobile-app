@@ -30,6 +30,8 @@ export interface MapSearchHeaderProps {
   onSelectRadius: (km: number) => void;
   totalCount: number;
   isFetchingLocations: boolean;
+  onPressFilter?: () => void;
+  hasActiveFilters?: boolean;
 }
 
 export const MapSearchHeader: React.FC<MapSearchHeaderProps> = ({
@@ -48,6 +50,8 @@ export const MapSearchHeader: React.FC<MapSearchHeaderProps> = ({
   onSelectRadius,
   totalCount,
   isFetchingLocations,
+  onPressFilter,
+  hasActiveFilters,
 }) => {
   const handleSelectSuggestion = (item: LocationSearchResult) => {
     Keyboard.dismiss();
@@ -100,6 +104,7 @@ export const MapSearchHeader: React.FC<MapSearchHeaderProps> = ({
         </View>
 
         <TouchableOpacity
+          testID="map-gps-btn"
           activeOpacity={0.85}
           onPress={() => {
             Keyboard.dismiss();
@@ -118,6 +123,27 @@ export const MapSearchHeader: React.FC<MapSearchHeaderProps> = ({
             />
           )}
         </TouchableOpacity>
+
+        {onPressFilter ? (
+          <TouchableOpacity
+            testID="map-open-filter-btn"
+            activeOpacity={0.85}
+            onPress={() => {
+              Keyboard.dismiss();
+              onPressFilter();
+            }}
+            style={[
+              styles.gpsButton,
+              hasActiveFilters && styles.filterBtnActive,
+            ]}
+          >
+            <Ionicons
+              name="options-outline"
+              size={20}
+              color={hasActiveFilters ? "#ffffff" : theme.colors.foreground}
+            />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* 2. Dropdown Gợi Ý Địa Điểm */}
@@ -251,6 +277,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
     ...theme.shadows.hover,
+  },
+  filterBtnActive: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   dropdownCard: {
     marginHorizontal: theme.spacing.lg,

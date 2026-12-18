@@ -4,46 +4,48 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { locationService } from "../services/locationService";
+import { AxiosError } from "axios";
 import {
-  LocationFilterParams,
-  GetLocationsResponse,
-  LocationDetail,
-} from "../types";
+  LOCATION_CATALOG_KEYS,
+  normalizeLocationFilters,
+} from "@/shared/api/locationCatalog";
+import { locationService } from "../services/locationService";
+import { LocationFilterParams, GetLocationsResponse } from "../types";
 
-export const locationKeys = {
-  all: ["locations"] as const,
-  lists: () => [...locationKeys.all, "list"] as const,
-  list: (params?: LocationFilterParams) =>
-    [...locationKeys.lists(), params] as const,
-  infinite: (params?: LocationFilterParams) =>
-    [...locationKeys.all, "infinite", params] as const,
-  details: () => [...locationKeys.all, "detail"] as const,
-  detail: (id: number) => [...locationKeys.details(), id] as const,
-  related: (id: number) => [...locationKeys.all, "related", id] as const,
-  types: () => [...locationKeys.all, "types"] as const,
+export const locationKeys = LOCATION_CATALOG_KEYS;
+
+const isHttpNotFound = (error: unknown): boolean => {
+  const axiosError = error as AxiosError | undefined;
+  return axiosError?.response?.status === 404;
 };
 
 export const useLocationsQuery = (params?: LocationFilterParams) => {
+  const normalizedParams = normalizeLocationFilters(params);
   return useQuery({
-    queryKey: locationKeys.list(params),
-    queryFn: () => locationService.getLocations(params),
+    queryKey: locationKeys.list(normalizedParams),
+    queryFn: () => locationService.getLocations(normalizedParams),
     staleTime: 1000 * 60 * 5, // 5 phút
   });
 };
 
 export const useInfiniteLocationsQuery = (
-  params?: Omit<LocationFilterParams, "page">
+  params?: Omit<LocationFilterParams, "page">,
+  options?: { enabled?: boolean }
 ) => {
+  const normalizedParams = normalizeLocationFilters(params);
   return useInfiniteQuery({
-    queryKey: locationKeys.infinite(params),
+    queryKey: locationKeys.infinite(normalizedParams),
     queryFn: ({ pageParam = 1 }) =>
-      locationService.getLocations({ ...params, page: pageParam as number }),
+      locationService.getLocations({
+        ...normalizedParams,
+        page: pageParam as number,
+      }),
     initialPageParam: 1,
     getNextPageParam: (lastPage: GetLocationsResponse) => {
       const { page, totalPages } = lastPage.meta;
       return page < totalPages ? page + 1 : undefined;
     },
+    enabled: options?.enabled ?? true,
     staleTime: 1000 * 60 * 5,
   });
 };
@@ -56,11 +58,21 @@ export const useLocationTypesQuery = () => {
   });
 };
 
+export const useServicesQuery = () => {
+  return useQuery({
+    queryKey: locationKeys.services(),
+    queryFn: () => locationService.getServices(),
+    staleTime: 1000 * 60 * 30, // 30 phút
+  });
+};
+
 export const useLocationDetailQuery = (id: number) => {
   return useQuery({
     queryKey: locationKeys.detail(id),
     queryFn: () => locationService.getLocationDetail(id),
     enabled: Boolean(id),
+    retry: (failureCount, error) =>
+      isHttpNotFound(error) ? false : failureCount < 2,
     staleTime: 1000 * 60 * 5,
   });
 };
@@ -81,7 +93,6 @@ export const useToggleFavoriteMutation = () => {
     mutationFn: (locationId: number) =>
       locationService.toggleFavorite(locationId),
     onSuccess: (_, locationId) => {
-      // Invalidate queries to refresh lists and detail
       queryClient.invalidateQueries({ queryKey: locationKeys.lists() });
       queryClient.invalidateQueries({ queryKey: locationKeys.all });
       queryClient.invalidateQueries({

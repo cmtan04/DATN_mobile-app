@@ -5,13 +5,16 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  Modal,
   Dimensions,
   StyleSheet,
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { WebView } from "react-native-webview";
 import { theme } from "@/app/theme";
+import { resolveMediaUrl } from "@/shared/utils/media";
 import { LocationMedia } from "../types";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -28,6 +31,30 @@ interface ImageSwiperProps {
 const DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&w=1200&q=80";
 
+const escapeHtmlAttribute = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+const buildVideoHtml = (videoUrl: string): string => {
+  const safeUrl = escapeHtmlAttribute(videoUrl);
+  return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+      video { width: 100%; height: 100%; max-height: 100%; object-fit: contain; background: #000; }
+    </style>
+  </head>
+  <body>
+    <video controls playsinline autoplay src="${safeUrl}"></video>
+  </body>
+</html>`;
+};
+
 export const ImageSwiper: React.FC<ImageSwiperProps> = ({
   media = [],
   onBack,
@@ -36,20 +63,27 @@ export const ImageSwiper: React.FC<ImageSwiperProps> = ({
   onToggleFavorite,
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [activeVideoUrl, setActiveVideoUrl] = useState<string | null>(null);
 
-  const images = media.length > 0 ? media.map((m) => m.url) : [DEFAULT_IMAGE];
+  const slides =
+    media.length > 0
+      ? media.map((m, idx) => ({
+          key: `${m.id ?? idx}-${m.url}`,
+          isVideo: m.type?.trim().toUpperCase() === "VIDEO",
+          url: resolveMediaUrl(m.url) || DEFAULT_IMAGE,
+        }))
+      : [{ key: "default", isVideo: false, url: DEFAULT_IMAGE }];
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const contentOffsetX = event.nativeEvent.contentOffset.x;
     const currentIndex = Math.round(contentOffsetX / SCREEN_WIDTH);
-    if (currentIndex >= 0 && currentIndex < images.length) {
+    if (currentIndex >= 0 && currentIndex < slides.length) {
       setActiveIndex(currentIndex);
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* Horizontal Image Scroll */}
       <ScrollView
         horizontal
         pagingEnabled
@@ -58,19 +92,33 @@ export const ImageSwiper: React.FC<ImageSwiperProps> = ({
         scrollEventThrottle={16}
         style={styles.scrollView}
       >
-        {images.map((imgUrl, index) => (
-          <Image
-            key={`${imgUrl}-${index}`}
-            source={{ uri: imgUrl }}
-            style={styles.image}
-            resizeMode="cover"
-          />
-        ))}
+        {slides.map((slide, index) =>
+          slide.isVideo ? (
+            <TouchableOpacity
+              key={slide.key}
+              testID={`video-slide-trigger-${index}`}
+              activeOpacity={0.9}
+              onPress={() => setActiveVideoUrl(slide.url)}
+              style={styles.videoSlide}
+            >
+              <View style={styles.videoOverlay}>
+                <Ionicons name="play-circle" size={56} color="#ffffff" />
+                <Text style={styles.videoBadgeText}>Video</Text>
+              </View>
+            </TouchableOpacity>
+          ) : (
+            <Image
+              key={slide.key}
+              source={{ uri: slide.url }}
+              style={styles.image}
+              resizeMode="cover"
+            />
+          )
+        )}
       </ScrollView>
 
       {/* Floating Header Actions */}
       <View style={styles.floatingHeader}>
-        {/* Back Button */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={onBack}
@@ -83,7 +131,6 @@ export const ImageSwiper: React.FC<ImageSwiperProps> = ({
           />
         </TouchableOpacity>
 
-        {/* Right Actions */}
         <View style={styles.rightActions}>
           {onShare && (
             <TouchableOpacity
@@ -114,13 +161,43 @@ export const ImageSwiper: React.FC<ImageSwiperProps> = ({
       </View>
 
       {/* Page Indicator Badge */}
-      {images.length > 1 && (
+      {slides.length > 1 && (
         <View style={styles.pageBadge}>
           <Text style={styles.pageBadgeText}>
-            {activeIndex + 1}/{images.length}
+            {activeIndex + 1}/{slides.length}
           </Text>
         </View>
       )}
+
+      {/* Inline Video Player Modal (Q-01=A) */}
+      <Modal
+        visible={Boolean(activeVideoUrl)}
+        animationType="fade"
+        transparent={false}
+        onRequestClose={() => setActiveVideoUrl(null)}
+      >
+        <View testID="inline-video-modal" style={styles.videoModalContainer}>
+          <View style={styles.videoModalHeader}>
+            <Text style={styles.videoModalTitle}>Video giới thiệu</Text>
+            <TouchableOpacity
+              testID="close-video-modal-btn"
+              onPress={() => setActiveVideoUrl(null)}
+              style={styles.videoModalCloseBtn}
+            >
+              <Ionicons name="close" size={24} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+          {activeVideoUrl ? (
+            <WebView
+              originWhitelist={["*"]}
+              allowsInlineMediaPlayback
+              mediaPlaybackRequiresUserAction={false}
+              source={{ html: buildVideoHtml(activeVideoUrl) }}
+              style={styles.videoWebView}
+            />
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -139,6 +216,27 @@ const styles = StyleSheet.create({
   image: {
     width: SCREEN_WIDTH,
     height: SWIPER_HEIGHT,
+  },
+  videoSlide: {
+    width: SCREEN_WIDTH,
+    height: SWIPER_HEIGHT,
+    backgroundColor: "#0f172a",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  videoOverlay: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  videoBadgeText: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: "700",
+    backgroundColor: "rgba(15, 25, 35, 0.72)",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: theme.radius.full,
   },
   floatingHeader: {
     position: "absolute",
@@ -183,5 +281,29 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 12,
     fontWeight: "700",
+  },
+  videoModalContainer: {
+    flex: 1,
+    backgroundColor: "#000000",
+  },
+  videoModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 48,
+    paddingBottom: 14,
+    paddingHorizontal: theme.spacing.lg,
+  },
+  videoModalTitle: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  videoModalCloseBtn: {
+    padding: 6,
+  },
+  videoWebView: {
+    flex: 1,
+    backgroundColor: "#000000",
   },
 });

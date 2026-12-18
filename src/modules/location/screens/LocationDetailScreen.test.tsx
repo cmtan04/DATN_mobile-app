@@ -1,0 +1,182 @@
+import { describe, it, expect, jest, beforeEach } from "@jest/globals";
+import React from "react";
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { LocationDetailScreen } from "./LocationDetailScreen";
+import {
+  useLocationDetailQuery,
+  useRelatedLocationsQuery,
+} from "../hooks/useLocationQueries";
+import { useAuthStore } from "@/shared/stores/authStore";
+
+jest.mock("../hooks/useLocationQueries", () => ({
+  useLocationDetailQuery: jest.fn(),
+  useRelatedLocationsQuery: jest.fn(),
+}));
+
+jest.mock("@/shared/hooks/useFavoriteAction", () => ({
+  useFavoriteAction: () => ({
+    toggleFavorite: jest.fn(),
+    isPending: false,
+  }),
+}));
+
+jest.mock("@/shared/stores/authStore", () => ({
+  useAuthStore: jest.fn(),
+}));
+
+jest.mock("react-native-webview", () => ({
+  WebView: () => null,
+}));
+
+jest.mock("../components/AmenitiesGrid", () => ({
+  AmenitiesGrid: () => null,
+}));
+
+jest.mock("../components/LocationCard", () => ({
+  LocationCard: () => null,
+}));
+
+const mockNavigation = {
+  goBack: jest.fn(),
+  navigate: jest.fn(),
+  push: jest.fn(),
+} as any;
+
+describe("LocationDetailScreen", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (useAuthStore as unknown as jest.Mock<any>).mockReturnValue({
+      user: { id: 99, role: "USER" },
+      isAuthenticated: true,
+    });
+    (useRelatedLocationsQuery as jest.Mock<any>).mockReturnValue({
+      data: { data: [] },
+    });
+  });
+
+  it("renders honest rating ('Chưa có đánh giá'), real host, quantity, and hourly/nightly rules with no fake defaults", () => {
+    (useLocationDetailQuery as jest.Mock<any>).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        id: 12,
+        name: "Dalat Pine Villa",
+        description: "Quiet villa",
+        price: 1200000,
+        priceUnit: "đêm",
+        hourlyPrice: 200000,
+        nightlyPrice: 1200000,
+        minHours: 2,
+        bufferMinutes: 30,
+        quantity: 4,
+        area: 120,
+        maxGuestCount: 8,
+        averageRating: 0,
+        reviewCount: undefined,
+        isFavourite: false,
+        isActive: true,
+        isLocked: false,
+        owner: {
+          id: 5,
+          fullName: "Trần Thị Minh",
+          phoneNumber: "0909123456",
+          avatarUrl: "/uploads/host.jpg",
+        },
+        address: { fullAddress: "Đà Lạt, Lâm Đồng" },
+        type: { id: 2, name: "Villa", code: "VILLA" },
+        media: [],
+        services: [],
+      },
+    });
+
+    render(
+      <LocationDetailScreen
+        navigation={mockNavigation}
+        route={{
+          key: "LocationDetail",
+          name: "LocationDetail",
+          params: { locationId: 12 },
+        }}
+      />
+    );
+
+    expect(screen.getByText("Chưa có đánh giá")).toBeTruthy();
+    expect(screen.queryByText("5.0")).toBeNull();
+    expect(screen.queryByText("(24 đánh giá)")).toBeNull();
+    expect(screen.queryByText(/Nguyễn Văn Chủ/)).toBeNull();
+    expect(screen.queryByText(/Superhost/)).toBeNull();
+
+    expect(screen.getByText(/Trần Thị Minh/)).toBeTruthy();
+    expect(screen.getByText("4 phòng")).toBeTruthy();
+    expect(screen.getByText(/Tối thiểu 2 giờ/)).toBeTruthy();
+  });
+
+  it("blocks self-booking when owner.id equals authenticated user.id", () => {
+    (useAuthStore as unknown as jest.Mock<any>).mockReturnValue({
+      user: { id: 5, role: "OWNER" },
+      isAuthenticated: true,
+    });
+    (useLocationDetailQuery as jest.Mock<any>).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        id: 12,
+        name: "My Villa",
+        price: 1000000,
+        averageRating: 4.5,
+        reviewCount: 2,
+        isActive: true,
+        isLocked: false,
+        owner: { id: 5, fullName: "Chính Chủ", phoneNumber: null },
+        address: null,
+        type: null,
+        media: [],
+        services: [],
+      },
+    });
+
+    render(
+      <LocationDetailScreen
+        navigation={mockNavigation}
+        route={{
+          key: "LocationDetail",
+          name: "LocationDetail",
+          params: { locationId: 12 },
+        }}
+      />
+    );
+
+    expect(screen.getByText(/Đây là chỗ ở của bạn/)).toBeTruthy();
+    const bookBtn = screen.getByTestId("detail-book-now-btn");
+    expect(bookBtn.props.accessibilityState?.disabled).toBe(true);
+    fireEvent.press(bookBtn);
+    expect(mockNavigation.navigate).not.toHaveBeenCalledWith(
+      "LocationBooking",
+      expect.anything()
+    );
+  });
+
+  it("renders 404/unavailable view with 'Địa điểm hiện không khả dụng' and 'Quay lại'", () => {
+    (useLocationDetailQuery as jest.Mock<any>).mockReturnValue({
+      isLoading: false,
+      isError: true,
+      error: { response: { status: 404 } },
+      data: undefined,
+    });
+
+    render(
+      <LocationDetailScreen
+        navigation={mockNavigation}
+        route={{
+          key: "LocationDetail",
+          name: "LocationDetail",
+          params: { locationId: 999 },
+        }}
+      />
+    );
+
+    expect(screen.getByText("Địa điểm hiện không khả dụng")).toBeTruthy();
+    fireEvent.press(screen.getByText("Quay lại"));
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+  });
+});

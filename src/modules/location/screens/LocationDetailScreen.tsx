@@ -5,21 +5,31 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Alert,
+  Image,
   Share,
   StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { AxiosError } from "axios";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { useAuthStore } from "@/shared/stores/authStore";
+import { resolveMediaUrl } from "@/shared/utils/media";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { useFavoriteAction } from "@/shared/hooks/useFavoriteAction";
 import {
   useLocationDetailQuery,
   useRelatedLocationsQuery,
-  useToggleFavoriteMutation,
 } from "../hooks/useLocationQueries";
 import { ImageSwiper } from "../components/ImageSwiper";
 import { AmenitiesGrid } from "../components/AmenitiesGrid";
+import {
+  AvailabilityCheckerCard,
+  BookingPrefillParams,
+} from "../components/AvailabilityCheckerCard";
 import { LocationCard } from "../components/LocationCard";
 
 type Props = NativeStackScreenProps<RootStackParamList, "LocationDetail">;
@@ -33,30 +43,46 @@ export const LocationDetailScreen: React.FC<Props> = ({
   route,
 }) => {
   const { locationId } = route.params;
+  const { user } = useAuthStore();
   const [isExpandedDescription, setIsExpandedDescription] = useState(false);
 
   const {
     data: location,
     isLoading,
     isError,
+    error,
+    refetch,
   } = useLocationDetailQuery(locationId);
 
   const { data: relatedResponse } = useRelatedLocationsQuery(locationId);
-  const toggleFavoriteMutation = useToggleFavoriteMutation();
+  const { toggleFavorite } = useFavoriteAction();
 
   const handleShare = async () => {
     if (!location) return;
     try {
-      await Share.share({
+      const result = await Share.share({
         message: `Khám phá ngay ${location.name} tại StayHub: https://stayhub.vn/locations/${location.id}`,
       });
+      if (result.action === Share.sharedAction) {
+        Alert.alert("Đã chia sẻ", "Cảm ơn bạn đã chia sẻ địa điểm này!");
+      }
     } catch {
-      // ignore
+      // ignore cancelled share
     }
   };
 
-  const handleBookNow = () => {
-    navigation.navigate("LocationBooking", { locationId });
+  const isOwner = Boolean(
+    user?.id &&
+      location?.owner?.id &&
+      Number(user.id) === Number(location.owner.id)
+  );
+
+  const handleBookNow = (prefill?: BookingPrefillParams) => {
+    if (isOwner) return;
+    navigation.navigate("LocationBooking", {
+      locationId,
+      ...prefill,
+    });
   };
 
   if (isLoading) {
@@ -65,6 +91,32 @@ export const LocationDetailScreen: React.FC<Props> = ({
         <ActivityIndicator size="large" color={theme.colors.primary} />
         <Text style={styles.loadingText}>Đang tải chi tiết chỗ ở...</Text>
       </View>
+    );
+  }
+
+  const isNotFound = (error as AxiosError | undefined)?.response?.status === 404;
+  const isUnavailable =
+    Boolean(location) &&
+    (location?.isActive === false || location?.isLocked === true);
+
+  if (isNotFound || isUnavailable) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.errorContainer}>
+          <Ionicons
+            name="alert-circle-outline"
+            size={60}
+            color={theme.colors.danger}
+          />
+          <Text style={styles.errorTitle}>Địa điểm hiện không khả dụng</Text>
+          <TouchableOpacity
+            style={styles.backHomeButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Text style={styles.backHomeText}>Quay lại</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -77,19 +129,36 @@ export const LocationDetailScreen: React.FC<Props> = ({
             size={60}
             color={theme.colors.danger}
           />
-          <Text style={styles.errorTitle}>Không thể tải thông tin chỗ ở</Text>
-          <TouchableOpacity
-            style={styles.backHomeButton}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.backHomeText}>Quay lại</Text>
-          </TouchableOpacity>
+          <Text style={styles.errorTitle}>
+            {extractApiErrorMessage(error, "Không thể tải thông tin chỗ ở")}
+          </Text>
+          <View style={styles.errorActionsRow}>
+            <TouchableOpacity
+              style={styles.backHomeButton}
+              onPress={() => refetch()}
+            >
+              <Text style={styles.backHomeText}>Thử lại</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.secondaryBackButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Text style={styles.secondaryBackText}>Quay lại</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </SafeAreaView>
     );
   }
 
   const relatedList = relatedResponse?.data || [];
+  const ratingVal = Number(location.averageRating);
+  const ratingLabel =
+    !Number.isNaN(ratingVal) && ratingVal > 0
+      ? ratingVal.toFixed(1)
+      : "Chưa có đánh giá";
+  const hostAvatarUrl = resolveMediaUrl(location.owner?.avatarUrl);
+  const nightlyAmount = location.nightlyPrice ?? location.price;
 
   return (
     <View style={styles.container}>
@@ -103,7 +172,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
           onBack={() => navigation.goBack()}
           onShare={handleShare}
           isFavourite={location.isFavourite}
-          onToggleFavorite={() => toggleFavoriteMutation.mutate(location.id)}
+          onToggleFavorite={() => toggleFavorite(location.id)}
         />
 
         {/* 2. Main Info Card */}
@@ -125,7 +194,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
                 <Text style={styles.badgeText}>{location.area} m²</Text>
               </View>
             )}
-            {location.maxGuestCount && (
+            {location.maxGuestCount ? (
               <View style={styles.badge}>
                 <Ionicons
                   name="people-outline"
@@ -136,7 +205,17 @@ export const LocationDetailScreen: React.FC<Props> = ({
                   Tối đa {location.maxGuestCount} khách
                 </Text>
               </View>
-            )}
+            ) : null}
+            {location.quantity ? (
+              <View style={styles.badge}>
+                <Ionicons
+                  name="bed-outline"
+                  size={12}
+                  color={theme.colors.foreground}
+                />
+                <Text style={styles.badgeText}>{location.quantity} phòng</Text>
+              </View>
+            ) : null}
           </View>
 
           {/* Location Name */}
@@ -146,14 +225,12 @@ export const LocationDetailScreen: React.FC<Props> = ({
           <View style={styles.metaRow}>
             <View style={styles.ratingBox}>
               <Ionicons name="star" size={15} color={theme.colors.accent} />
-              <Text style={styles.ratingText}>
-                {!isNaN(Number(location.averageRating)) && Number(location.averageRating) > 0
-                  ? Number(location.averageRating).toFixed(1)
-                  : "5.0"}
-              </Text>
-              <Text style={styles.reviewCountText}>
-                ({location.reviewCount || 24} đánh giá)
-              </Text>
+              <Text style={styles.ratingText}>{ratingLabel}</Text>
+              {typeof location.reviewCount === "number" ? (
+                <Text style={styles.reviewCountText}>
+                  ({location.reviewCount} đánh giá)
+                </Text>
+              ) : null}
             </View>
           </View>
 
@@ -176,22 +253,85 @@ export const LocationDetailScreen: React.FC<Props> = ({
         <View style={styles.sectionCard}>
           <View style={styles.hostRow}>
             <View style={styles.hostAvatar}>
-              <Ionicons
-                name="person"
-                size={24}
-                color={theme.colors.mutedForeground}
-              />
+              {hostAvatarUrl ? (
+                <Image
+                  source={{ uri: hostAvatarUrl }}
+                  style={styles.hostAvatarImage}
+                />
+              ) : (
+                <Ionicons
+                  name="person"
+                  size={24}
+                  color={theme.colors.mutedForeground}
+                />
+              )}
             </View>
             <View style={styles.hostInfo}>
               <Text style={styles.hostName}>
-                Chủ nhà: {location.owner?.fullName || "Nguyễn Văn Chủ"}
+                Chủ nhà: {location.owner?.fullName || "Chủ nhà"}
               </Text>
-              <Text style={styles.hostBadge}>
-                ⭐ Chủ nhà siêu cấp (Superhost) • Phản hồi 100%
-              </Text>
+              {location.owner?.phoneNumber ? (
+                <Text style={styles.hostPhone}>
+                  SĐT: {location.owner.phoneNumber}
+                </Text>
+              ) : null}
             </View>
           </View>
+          {isOwner ? (
+            <View style={styles.ownerNoticeBanner}>
+              <Text style={styles.ownerNoticeText}>
+                Đây là chỗ ở của bạn — bạn không thể tự đặt phòng tại đây.
+              </Text>
+            </View>
+          ) : null}
         </View>
+
+        {/* 3b. Bảng giá & quy định lưu trú */}
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionHeader}>Bảng giá & Quy định</Text>
+          <View style={styles.rulesList}>
+            <View style={styles.ruleRow}>
+              <Text style={styles.ruleLabel}>Giá theo đêm</Text>
+              <Text style={styles.ruleValue}>
+                {formatCurrency(nightlyAmount)} / đêm
+              </Text>
+            </View>
+            {typeof location.hourlyPrice === "number" &&
+            location.hourlyPrice > 0 ? (
+              <View style={styles.ruleRow}>
+                <Text style={styles.ruleLabel}>Giá theo giờ</Text>
+                <Text style={styles.ruleValue}>
+                  {formatCurrency(location.hourlyPrice)} / giờ
+                </Text>
+              </View>
+            ) : null}
+            {typeof location.minHours === "number" && location.minHours > 0 ? (
+              <View style={styles.ruleRow}>
+                <Text style={styles.ruleLabel}>Thời gian thuê tối thiểu</Text>
+                <Text style={styles.ruleValue}>
+                  Tối thiểu {location.minHours} giờ
+                </Text>
+              </View>
+            ) : null}
+            {typeof location.bufferMinutes === "number" &&
+            location.bufferMinutes > 0 ? (
+              <View style={styles.ruleRow}>
+                <Text style={styles.ruleLabel}>Thời gian đệm dọn phòng</Text>
+                <Text style={styles.ruleValue}>{location.bufferMinutes} phút</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        {/* 3c. Kiểm tra phòng trống & Tạm tính */}
+        <AvailabilityCheckerCard
+          locationId={location.id}
+          nightlyPrice={nightlyAmount}
+          hourlyPrice={location.hourlyPrice}
+          minHours={location.minHours}
+          isOwner={isOwner}
+          onProceedBooking={(prefill) => handleBookNow(prefill)}
+        />
 
         {/* 4. Description */}
         <View style={styles.sectionCard}>
@@ -284,9 +424,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
                   onPress={() =>
                     navigation.push("LocationDetail", { locationId: item.id })
                   }
-                  onToggleFavorite={() =>
-                    toggleFavoriteMutation.mutate(item.id)
-                  }
+                  onToggleFavorite={() => toggleFavorite(item.id)}
                   style={styles.relatedCard}
                 />
               ))}
@@ -309,9 +447,12 @@ export const LocationDetailScreen: React.FC<Props> = ({
           </View>
 
           <TouchableOpacity
+            testID="detail-book-now-btn"
             activeOpacity={0.88}
-            onPress={handleBookNow}
-            style={styles.bookButton}
+            onPress={() => handleBookNow()}
+            disabled={isOwner}
+            accessibilityState={{ disabled: isOwner }}
+            style={[styles.bookButton, isOwner && styles.bookButtonDisabled]}
           >
             <Text style={styles.bookButtonText}>Đặt phòng ngay</Text>
           </TouchableOpacity>
@@ -356,6 +497,11 @@ const styles = StyleSheet.create({
     color: theme.colors.foreground,
     marginVertical: 12,
   },
+  errorActionsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 8,
+  },
   backHomeButton: {
     backgroundColor: theme.colors.primary,
     paddingHorizontal: 20,
@@ -364,6 +510,16 @@ const styles = StyleSheet.create({
   },
   backHomeText: {
     color: "#ffffff",
+    fontWeight: "600",
+  },
+  secondaryBackButton: {
+    backgroundColor: theme.colors.secondary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: theme.radius.md,
+  },
+  secondaryBackText: {
+    color: theme.colors.foreground,
     fontWeight: "600",
   },
   mainInfo: {
@@ -456,6 +612,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginRight: theme.spacing.md,
+    overflow: "hidden",
+  },
+  hostAvatarImage: {
+    width: "100%",
+    height: "100%",
   },
   hostInfo: {
     flex: 1,
@@ -465,11 +626,41 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: theme.colors.foreground,
   },
-  hostBadge: {
-    fontSize: 12,
-    color: theme.colors.accent,
-    fontWeight: "600",
+  hostPhone: {
+    fontSize: 13,
+    color: theme.colors.mutedForeground,
     marginTop: 2,
+  },
+  ownerNoticeBanner: {
+    marginTop: 12,
+    backgroundColor: theme.colors.secondary,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  ownerNoticeText: {
+    fontSize: 13,
+    color: theme.colors.primary,
+    fontWeight: "600",
+  },
+  rulesList: {
+    gap: 8,
+  },
+  ruleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  ruleLabel: {
+    fontSize: 13,
+    color: theme.colors.mutedForeground,
+  },
+  ruleValue: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: theme.colors.foreground,
   },
   descriptionText: {
     fontSize: 14,
@@ -586,6 +777,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 13,
     borderRadius: theme.radius.md,
+  },
+  bookButtonDisabled: {
+    backgroundColor: theme.colors.muted,
+    opacity: 0.65,
   },
   bookButtonText: {
     color: "#ffffff",

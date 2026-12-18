@@ -7,6 +7,7 @@ import {
   MAP_SEARCH_DEBOUNCE_MS,
   POPULAR_VIETNAM_PLACES,
 } from "../constants";
+import { LocationFilterParams } from "@/shared/types/location";
 import { LocationSearchResult, MapCoordinates } from "../types";
 import { mapService } from "../services/mapService";
 import { useNearbyLocationsQuery } from "./useMapQueries";
@@ -35,6 +36,7 @@ export const useLocationMap = (options?: UseLocationMapOptions) => {
   );
 
   const [radiusKm, setRadiusKm] = useState<number>(DEFAULT_RADIUS_KM);
+  const [filterParams, setFilterParams] = useState<LocationFilterParams>({});
   const [selectedLocationId, setSelectedLocationId] = useState<number | null>(
     options?.initialLocationId ?? null
   );
@@ -49,6 +51,8 @@ export const useLocationMap = (options?: UseLocationMapOptions) => {
   const [isSearching, setIsSearching] = useState<boolean>(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
   const [isLocatingGps, setIsLocatingGps] = useState<boolean>(false);
+  const [locationPermissionDenied, setLocationPermissionDenied] =
+    useState<boolean>(false);
 
   const skipNextDebounceRef = useRef<boolean>(Boolean(options?.initialTitle));
   const reverseAbortRef = useRef<AbortController | null>(null);
@@ -174,10 +178,12 @@ export const useLocationMap = (options?: UseLocationMapOptions) => {
       setIsDropdownOpen(false);
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") {
+        setLocationPermissionDenied(true);
         await resolveCoordinateAddress(DEFAULT_MAP_CENTER);
         return;
       }
 
+      setLocationPermissionDenied(false);
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
       });
@@ -205,6 +211,16 @@ export const useLocationMap = (options?: UseLocationMapOptions) => {
     lat: center.lat,
     lng: center.lng,
     radiusKm,
+    keyword: filterParams.keyword,
+    locationTypeId: filterParams.locationTypeId,
+    guestCount: filterParams.guestCount,
+    minPrice: filterParams.minPrice,
+    maxPrice: filterParams.maxPrice,
+    minArea: filterParams.minArea,
+    maxArea: filterParams.maxArea,
+    serviceIds: filterParams.serviceIds,
+    sortBy: filterParams.sortBy,
+    sortOrder: filterParams.sortOrder,
   });
 
   const locations = useMemo(
@@ -246,6 +262,8 @@ export const useLocationMap = (options?: UseLocationMapOptions) => {
     addressLabel,
     radiusKm,
     setRadiusKm,
+    filterParams,
+    setFilterParams,
     locations,
     markers,
     totalCount: nearbyResponse?.meta?.total ?? locations.length,
@@ -264,6 +282,7 @@ export const useLocationMap = (options?: UseLocationMapOptions) => {
     isDropdownOpen,
     setIsDropdownOpen,
     isLocatingGps,
+    locationPermissionDenied,
     handleSelectSearchResult,
     handleFocusSearch,
     handleClearSearch,
