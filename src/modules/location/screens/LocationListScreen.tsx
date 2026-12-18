@@ -5,6 +5,7 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
+  ScrollView,
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
@@ -13,13 +14,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { useFavoriteAction } from "@/shared/hooks/useFavoriteAction";
+import { LocationFilterModal } from "@/shared/components/LocationFilterModal";
 import {
   useInfiniteLocationsQuery,
   useLocationTypesQuery,
-  useToggleFavoriteMutation,
+  useServicesQuery,
 } from "../hooks/useLocationQueries";
 import { LocationCard } from "../components/LocationCard";
-import { LocationFilterModal } from "../components/LocationFilterModal";
 import { LocationFilterParams } from "../types";
 
 type Props = NativeStackScreenProps<RootStackParamList, "LocationList">;
@@ -41,18 +44,20 @@ export const LocationListScreen: React.FC<Props> = ({
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
   const { data: categories = [] } = useLocationTypesQuery();
+  const { data: services = [] } = useServicesQuery();
+  const { toggleFavorite } = useFavoriteAction();
 
   const {
     data,
     isLoading,
+    isError,
+    error,
     isFetchingNextPage,
     hasNextPage,
     fetchNextPage,
     refetch,
     isRefetching,
   } = useInfiniteLocationsQuery(filterParams);
-
-  const toggleFavoriteMutation = useToggleFavoriteMutation();
 
   const handleSearchSubmit = () => {
     setFilterParams((prev) => ({
@@ -84,10 +89,24 @@ export const LocationListScreen: React.FC<Props> = ({
     }));
   };
 
+  const handleToggleRemoveService = (serviceId: number) => {
+    setFilterParams((prev) => {
+      const next = (prev.serviceIds ?? []).filter((id) => id !== serviceId);
+      return {
+        ...prev,
+        serviceIds: next.length > 0 ? next : undefined,
+      };
+    });
+  };
+
   const hasActiveFilters = Boolean(
     filterParams.locationTypeId ||
       filterParams.minPrice ||
       filterParams.maxPrice ||
+      filterParams.minArea ||
+      filterParams.maxArea ||
+      filterParams.guestCount ||
+      (filterParams.serviceIds && filterParams.serviceIds.length > 0) ||
       filterParams.sortBy
   );
 
@@ -138,6 +157,7 @@ export const LocationListScreen: React.FC<Props> = ({
         </View>
 
         <TouchableOpacity
+          testID="open-filter-modal-btn"
           activeOpacity={0.8}
           onPress={() => setFilterModalVisible(true)}
           style={[
@@ -156,7 +176,12 @@ export const LocationListScreen: React.FC<Props> = ({
 
       {/* 2. Quick Active Filter Pills */}
       {hasActiveFilters && (
-        <View style={styles.activeFiltersRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.activeFiltersRow}
+          style={styles.activeFiltersScroll}
+        >
           {filterParams.locationTypeId && (
             <TouchableOpacity
               onPress={() => handleClearFilter("locationTypeId")}
@@ -182,7 +207,61 @@ export const LocationListScreen: React.FC<Props> = ({
               <Ionicons name="close" size={14} color="#ffffff" />
             </TouchableOpacity>
           )}
-        </View>
+
+          {(filterParams.minArea || filterParams.maxArea) && (
+            <TouchableOpacity
+              onPress={() => {
+                handleClearFilter("minArea");
+                handleClearFilter("maxArea");
+              }}
+              style={styles.activeChip}
+            >
+              <Text style={styles.activeChipText}>Diện tích</Text>
+              <Ionicons name="close" size={14} color="#ffffff" />
+            </TouchableOpacity>
+          )}
+
+          {filterParams.guestCount ? (
+            <TouchableOpacity
+              onPress={() => handleClearFilter("guestCount")}
+              style={styles.activeChip}
+            >
+              <Text style={styles.activeChipText}>
+                {filterParams.guestCount} khách
+              </Text>
+              <Ionicons name="close" size={14} color="#ffffff" />
+            </TouchableOpacity>
+          ) : null}
+
+          {(filterParams.serviceIds ?? []).map((serviceId) => {
+            const serviceName =
+              services.find((s) => s.id === serviceId)?.name ??
+              `Tiện ích #${serviceId}`;
+            return (
+              <TouchableOpacity
+                key={serviceId}
+                onPress={() => handleToggleRemoveService(serviceId)}
+                style={styles.activeChip}
+              >
+                <Text style={styles.activeChipText}>{serviceName}</Text>
+                <Ionicons name="close" size={14} color="#ffffff" />
+              </TouchableOpacity>
+            );
+          })}
+
+          {filterParams.sortBy && (
+            <TouchableOpacity
+              onPress={() => {
+                handleClearFilter("sortBy");
+                handleClearFilter("sortOrder");
+              }}
+              style={styles.activeChip}
+            >
+              <Text style={styles.activeChipText}>Đang sắp xếp</Text>
+              <Ionicons name="close" size={14} color="#ffffff" />
+            </TouchableOpacity>
+          )}
+        </ScrollView>
       )}
 
       {/* 3. Result Count & Status Bar */}
@@ -198,6 +277,24 @@ export const LocationListScreen: React.FC<Props> = ({
         <View style={styles.centerLoading}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
           <Text style={styles.loadingText}>Đang tìm kiếm chỗ ở...</Text>
+        </View>
+      ) : isError ? (
+        <View style={styles.emptyContainer}>
+          <Ionicons
+            name="alert-circle-outline"
+            size={60}
+            color={theme.colors.danger}
+          />
+          <Text style={styles.emptyTitle}>Không thể tải danh sách chỗ ở</Text>
+          <Text style={styles.emptySubtitle}>
+            {extractApiErrorMessage(error, "Đã có lỗi xảy ra. Vui lòng thử lại.")}
+          </Text>
+          <TouchableOpacity
+            style={styles.resetFiltersButton}
+            onPress={() => refetch()}
+          >
+            <Text style={styles.resetFiltersText}>Thử lại</Text>
+          </TouchableOpacity>
         </View>
       ) : allLocations.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -231,7 +328,7 @@ export const LocationListScreen: React.FC<Props> = ({
               onPress={() =>
                 navigation.navigate("LocationDetail", { locationId: item.id })
               }
-              onToggleFavorite={() => toggleFavoriteMutation.mutate(item.id)}
+              onToggleFavorite={() => toggleFavorite(item.id)}
             />
           )}
           contentContainerStyle={styles.listContent}
@@ -263,6 +360,7 @@ export const LocationListScreen: React.FC<Props> = ({
         onClose={() => setFilterModalVisible(false)}
         onApply={handleApplyFilters}
         categories={categories}
+        services={services}
         initialFilters={filterParams}
       />
     </SafeAreaView>
@@ -342,6 +440,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.danger,
     borderWidth: 1,
     borderColor: "#ffffff",
+  },
+  activeFiltersScroll: {
+    flexGrow: 0,
   },
   activeFiltersRow: {
     flexDirection: "row",

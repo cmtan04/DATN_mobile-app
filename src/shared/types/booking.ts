@@ -20,14 +20,26 @@ export type BookingStatusString =
   | "EXPIRED"
   | "COMPLETED";
 
+export type BookingType = "HOURLY" | "NIGHTLY";
+
 export interface GetAvailableRoomsRequest {
   locationId: number | string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string; // YYYY-MM-DD
+  bookingType?: BookingType;
+  startDate?: string; // YYYY-MM-DD
+  endDate?: string; // YYYY-MM-DD
+  startTime?: string; // HH:mm or ISO timestamp
+  endTime?: string; // HH:mm or ISO timestamp
+  roomCount?: number;
 }
 
 export interface GetAvailableRoomsResponse {
   availableRooms: number;
+  bookingType?: BookingType;
+  unitPrice?: number;
+  durationUnits?: number;
+  roomCount?: number;
+  estimatedTotal?: number;
+  depositAmount?: number;
 }
 
 export interface CreateBookingRequest {

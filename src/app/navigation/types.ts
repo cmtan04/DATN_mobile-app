@@ -1,5 +1,6 @@
 import { NavigatorScreenParams } from "@react-navigation/native";
 import {
+  BookingType,
   PaymentQRCodeState,
   PaymentResultState,
   UserBookingItem,
@@ -33,7 +34,15 @@ export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList>;
   LocationList: { keyword?: string; locationTypeId?: number } | undefined;
   LocationDetail: { locationId: number };
-  LocationBooking: { locationId: number };
+  LocationBooking: {
+    locationId: number;
+    bookingType?: BookingType;
+    startDate?: string;
+    endDate?: string;
+    startTime?: string;
+    endTime?: string;
+    roomCount?: number;
+  };
   PaymentQRCode: PaymentQRCodeState;
   PaymentResult: PaymentResultState;
   BookingTicket: { bookingCode: string; booking?: UserBookingItem };

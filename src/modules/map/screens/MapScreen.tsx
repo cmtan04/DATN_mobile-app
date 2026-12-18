@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Keyboard,
+  Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,8 +13,14 @@ import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { MainTabParamList, RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
-import { useToggleFavoriteMutation } from "@/modules/location/hooks/useLocationQueries";
+import { LocationFilterModal } from "@/shared/components/LocationFilterModal";
+import { useFavoriteAction } from "@/shared/hooks/useFavoriteAction";
+import { LocationFilterParams } from "@/shared/types/location";
 import { useLocationMap } from "../hooks/useLocationMap";
+import {
+  useMapLocationTypesQuery,
+  useMapServicesQuery,
+} from "../hooks/useMapQueries";
 import { LeafletMapView } from "../components/LeafletMapView";
 import { MapSearchHeader } from "../components/MapSearchHeader";
 import { MapPreviewCard } from "../components/MapPreviewCard";
@@ -22,12 +29,15 @@ export const MapScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<MainTabParamList, "MapTab">>();
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
 
   const {
     center,
     addressLabel,
     radiusKm,
     setRadiusKm,
+    filterParams,
+    setFilterParams,
     locations,
     markers,
     totalCount,
@@ -43,6 +53,7 @@ export const MapScreen: React.FC = () => {
     isDropdownOpen,
     setIsDropdownOpen,
     isLocatingGps,
+    locationPermissionDenied,
     handleSelectSearchResult,
     handleFocusSearch,
     handleClearSearch,
@@ -56,7 +67,25 @@ export const MapScreen: React.FC = () => {
     initialLocationId: route.params?.locationId,
   });
 
-  const toggleFavoriteMutation = useToggleFavoriteMutation();
+  const { data: categories = [] } = useMapLocationTypesQuery();
+  const { data: services = [] } = useMapServicesQuery();
+  const { toggleFavorite } = useFavoriteAction();
+
+  const hasActiveFilters = Boolean(
+    filterParams.locationTypeId ||
+      filterParams.minPrice ||
+      filterParams.maxPrice ||
+      filterParams.minArea ||
+      filterParams.maxArea ||
+      filterParams.guestCount ||
+      (filterParams.serviceIds && filterParams.serviceIds.length > 0) ||
+      filterParams.sortBy
+  );
+
+  const handleApplyFilters = (nextFilters: LocationFilterParams) => {
+    setFilterParams(nextFilters);
+    setSelectedLocationId(null);
+  };
 
   const handleOpenDetail = (locationId: number) => {
     navigation.navigate("LocationDetail", { locationId });
@@ -65,7 +94,7 @@ export const MapScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.mapContainer}>
-        {/* 1. Thanh Tìm Kiếm Địa Chỉ & Chọn Bán Kính Nổi */}
+        {/* 1. Thanh Tìm Kiếm Địa Chỉ, Bộ Lọc & Chọn Bán Kính Nổi */}
         <MapSearchHeader
           searchQuery={searchQuery}
           onChangeSearch={setSearchQuery}
@@ -85,7 +114,26 @@ export const MapScreen: React.FC = () => {
           }}
           totalCount={totalCount}
           isFetchingLocations={isLoading || isFetching}
+          onPressFilter={() => setFilterModalVisible(true)}
+          hasActiveFilters={hasActiveFilters}
         />
+
+        {/* Banner cảnh báo không chặn khi người dùng từ chối quyền GPS */}
+        {locationPermissionDenied && (
+          <View style={styles.gpsBanner}>
+            <Text style={styles.gpsBannerText}>
+              Bạn đã từ chối quyền vị trí. Đang hiển thị khu vực mặc định.
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                void Linking.openSettings();
+              }}
+              style={styles.gpsSettingsBtn}
+            >
+              <Text style={styles.gpsSettingsBtnText}>Mở Cài đặt</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* 2. Bản Đồ Tương Tác Leaflet */}
         <LeafletMapView
@@ -105,7 +153,7 @@ export const MapScreen: React.FC = () => {
           }}
         />
 
-        {/* 3. Thanh Địa Chỉ Tâm Hiện Tại & Nút Mở Khám Phá Nhanh (Khi chưa chọn Marker) */}
+        {/* 3. Thanh Địa Chỉ Tâm Hiện Tại & Nút Mở Khám Phá Nhanh */}
         {!selectedLocation && (
           <View style={styles.bottomStatusWrap} pointerEvents="box-none">
             <View style={styles.centerInfoCard}>
@@ -155,11 +203,21 @@ export const MapScreen: React.FC = () => {
             center={center}
             totalLocations={locations.length}
             onPressDetail={handleOpenDetail}
-            onToggleFavorite={(id) => toggleFavoriteMutation.mutate(id)}
+            onToggleFavorite={(id) => toggleFavorite(id)}
             onClose={() => setSelectedLocationId(null)}
             onCycle={handleCycleLocation}
           />
         )}
+
+        {/* 5. Bộ Lọc Chung Trên Bản Đồ */}
+        <LocationFilterModal
+          visible={filterModalVisible}
+          onClose={() => setFilterModalVisible(false)}
+          onApply={handleApplyFilters}
+          categories={categories}
+          services={services}
+          initialFilters={filterParams}
+        />
       </View>
     </SafeAreaView>
   );
@@ -173,6 +231,41 @@ const styles = StyleSheet.create({
   mapContainer: {
     flex: 1,
     position: "relative",
+  },
+  gpsBanner: {
+    position: "absolute",
+    top: 118,
+    left: theme.spacing.lg,
+    right: theme.spacing.lg,
+    zIndex: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
+    ...theme.shadows.card,
+  },
+  gpsBannerText: {
+    flex: 1,
+    fontSize: 12,
+    color: theme.colors.foreground,
+    lineHeight: 17,
+  },
+  gpsSettingsBtn: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: theme.radius.full,
+  },
+  gpsSettingsBtnText: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "700",
   },
   bottomStatusWrap: {
     position: "absolute",

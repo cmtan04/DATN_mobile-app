@@ -1,6 +1,7 @@
 import React from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -13,23 +14,25 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
+import { useFavoriteAction } from "@/shared/hooks/useFavoriteAction";
 import { useAuthStore } from "@/shared/stores/authStore";
-import {
-  useInfiniteLocationsQuery,
-  useToggleFavoriteMutation,
-} from "@/modules/location/hooks/useLocationQueries";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { useInfiniteLocationsQuery } from "@/modules/location/hooks/useLocationQueries";
 import { LocationCard } from "@/modules/location/components/LocationCard";
+import { LocationListItem } from "@/shared/types/location";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const WishlistScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const { isAuthenticated } = useAuthStore();
-  const toggleFavoriteMutation = useToggleFavoriteMutation();
+  const { toggleFavorite } = useFavoriteAction();
 
   const {
     data,
     isLoading,
+    isError,
+    error,
     isRefetching,
     refetch,
     fetchNextPage,
@@ -37,11 +40,23 @@ export const WishlistScreen: React.FC = () => {
     isFetchingNextPage,
   } = useInfiniteLocationsQuery(
     { isFavourite: true, limit: 10 },
+    { enabled: isAuthenticated }
   );
 
   const items = isAuthenticated
     ? data?.pages.flatMap((p) => p.data) ?? []
     : [];
+
+  const handlePressCard = (item: LocationListItem) => {
+    if (item.isActive === false || item.isLocked === true) {
+      Alert.alert(
+        "Địa điểm không khả dụng",
+        "Địa điểm này hiện đã ngừng hoạt động hoặc bị khóa. Bạn có thể bỏ thả tim khỏi danh sách yêu thích."
+      );
+      return;
+    }
+    navigation.navigate("LocationDetail", { locationId: item.id });
+  };
 
   if (!isAuthenticated) {
     return (
@@ -73,6 +88,25 @@ export const WishlistScreen: React.FC = () => {
     );
   }
 
+  if (isError) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Ionicons
+          name="alert-circle-outline"
+          size={60}
+          color={theme.colors.danger}
+        />
+        <Text style={styles.emptyTitle}>Không thể tải danh sách yêu thích</Text>
+        <Text style={styles.emptySubtitle}>
+          {extractApiErrorMessage(error, "Đã có lỗi xảy ra. Vui lòng thử lại.")}
+        </Text>
+        <TouchableOpacity style={styles.primaryBtn} onPress={() => refetch()}>
+          <Text style={styles.primaryBtnText}>Thử lại</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <FlatList
@@ -97,10 +131,8 @@ export const WishlistScreen: React.FC = () => {
         renderItem={({ item }) => (
           <LocationCard
             location={item}
-            onPress={() =>
-              navigation.navigate("LocationDetail", { locationId: item.id })
-            }
-            onToggleFavorite={() => toggleFavoriteMutation.mutate(item.id)}
+            onPress={() => handlePressCard(item)}
+            onToggleFavorite={() => toggleFavorite(item.id)}
           />
         )}
         ListEmptyComponent={

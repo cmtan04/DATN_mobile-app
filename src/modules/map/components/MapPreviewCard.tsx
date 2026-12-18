@@ -8,7 +8,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
-import { LocationItem } from "@/modules/location/types";
+import { LocationListItem } from "@/shared/types/location";
+import { resolveMediaUrl } from "@/shared/utils/media";
 import { MapCoordinates } from "../types";
 import {
   calculateDistanceKm,
@@ -17,7 +18,7 @@ import {
 } from "../utils/mapUtils";
 
 export interface MapPreviewCardProps {
-  location: LocationItem;
+  location: LocationListItem;
   center: MapCoordinates;
   totalLocations: number;
   onPressDetail: (locationId: number) => void;
@@ -42,7 +43,13 @@ export const MapPreviewCard: React.FC<MapPreviewCardProps> = ({
   onClose,
   onCycle,
 }) => {
-  const imageUrl = location.thumbnailMedia?.url || FALLBACK_IMAGE;
+  const imageUrl =
+    resolveMediaUrl(location.thumbnailMedia?.url) || FALLBACK_IMAGE;
+  const ratingVal = Number(location?.averageRating);
+  const ratingText =
+    !Number.isNaN(ratingVal) && ratingVal > 0
+      ? ratingVal.toFixed(1)
+      : "Chưa có đánh giá";
   const locLat = parseCoordinate(location.address?.lat);
   const locLng = parseCoordinate(location.address?.lng);
 
@@ -97,11 +104,7 @@ export const MapPreviewCard: React.FC<MapPreviewCardProps> = ({
           <View style={styles.topRow}>
             <View style={styles.ratingRow}>
               <Ionicons name="star" size={13} color={theme.colors.accent} />
-              <Text style={styles.ratingScore}>
-                {!isNaN(Number(location?.averageRating)) && Number(location?.averageRating) > 0
-                  ? Number(location?.averageRating).toFixed(1)
-                  : "5.0"}
-              </Text>
+              <Text style={styles.ratingScore}>{ratingText}</Text>
               {location.type?.name ? (
                 <Text style={styles.typeLabel}>• {location.type.name}</Text>
               ) : null}

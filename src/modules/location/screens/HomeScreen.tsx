@@ -15,6 +15,7 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { useAuthStore } from "@/shared/stores/authStore";
+import { useFavoriteAction } from "@/shared/hooks/useFavoriteAction";
 import {
   useNotifications,
 } from "@/modules/user/hooks/useUserQueries";
@@ -22,7 +23,6 @@ import { formatUnreadBadgeCount } from "@/modules/user/utils/notificationUtils";
 import {
   useLocationsQuery,
   useLocationTypesQuery,
-  useToggleFavoriteMutation,
 } from "../hooks/useLocationQueries";
 import { CategoryBar } from "../components/CategoryBar";
 import { DestinationCarousel } from "../components/DestinationCarousel";
@@ -54,7 +54,7 @@ export const HomeScreen: React.FC = () => {
     sortOrder: "DESC",
   });
 
-  const toggleFavoriteMutation = useToggleFavoriteMutation();
+  const { toggleFavorite } = useFavoriteAction();
 
   const handleOpenSearch = () => {
     navigation.navigate("LocationList");
@@ -73,7 +73,7 @@ export const HomeScreen: React.FC = () => {
   };
 
   const handleToggleFavorite = (locationId: number) => {
-    toggleFavoriteMutation.mutate(locationId);
+    toggleFavorite(locationId);
   };
 
   const recommendedLocations = locationsResponse?.data || [];

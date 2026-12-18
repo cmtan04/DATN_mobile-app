@@ -11,10 +11,10 @@
 
 | Status | Count | Use Cases |
 | :--- | :---: | :--- |
-| **`PASS`** | **11** | `UC-01.1`, `UC-01.2`, `UC-01.3`, `UC-01.4`, `UC-01.5`, `UC-01.6`, `UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.5` |
-| **`PARTIAL`** | **7** | `UC-03.1`, `UC-03.2`, `UC-04.1`, `UC-04.2`, `UC-04.3`, `UC-04.4`, `UC-04.5` |
-| **`MISMATCH`** | **2** | `UC-03.4`, `UC-05.1` |
-| **`MISSING`** | **4** | `UC-03.3`, `UC-06.1`, `UC-06.2`, `UC-06.3` |
+| **`PASS`** | **15** | `UC-01.1`, `UC-01.2`, `UC-01.3`, `UC-01.4`, `UC-01.5`, `UC-01.6`, `UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`, `UC-03.2`, `UC-03.3`, `UC-03.4`, `UC-03.5` |
+| **`PARTIAL`** | **5** | `UC-04.1`, `UC-04.2`, `UC-04.3`, `UC-04.4`, `UC-04.5` |
+| **`MISMATCH`** | **1** | `UC-05.1` |
+| **`MISSING`** | **3** | `UC-06.1`, `UC-06.2`, `UC-06.3` |
 | **`N/A`** | **22** | `UC-02.3`, `UC-05.2`, `UC-05.3`, `UC-06.4`, `UC-07.1`–`UC-07.7`, `UC-08.1`–`UC-08.3`, `UC-09.1`–`UC-09.4`, `UC-10.1`–`UC-10.4` |
 | **Total** | **46** | `UC-01.1` – `UC-10.4` (24 Mobile-applicable) |
 
@@ -96,38 +96,34 @@
 ## UC-03: Tìm kiếm và lưu địa điểm yêu thích
 
 ### `UC-03.1`: Tìm kiếm và lọc địa điểm (Từ khóa, bản đồ, giá, loại hình)
-- **Status**: `[PARTIAL]`
-- **Main Flow**:
-  - **Works**: `LocationListScreen` + `LocationFilterModal` + `MapScreen` (`LeafletMapView`, `radiusKm`, GPS, autocomplete).
-  - **Fails**: `LocationFilterModal` drops `selectedRating`, lacks `guestCount`/dates/`radiusKm`/amenities filters, doesn't sync `initialFilters`; `MapScreen` lacks type/price filters and silently falls back on denied GPS.
-- **Alt/Exception Flows**: `2a` (no results): **PASS**.
-- **Gap Ref**: `MOB-13`, `MOB-23`
+- **Status**: `[PASS]`
+- **Main Flow**: Shared `src/shared/api/locationCatalog.ts` (`getServices` filtering `isActive !== false`, `toLocationQueryParams` serializing `serviceIds` comma-separated `ALL`-match) and `src/shared/components/LocationFilterModal.tsx` (syncs via `useEffect` on `[visible, initialFilters]`, removes dead `selectedRating` filter, supports `locationTypeId`, price range, `minArea`/`maxArea`, `guestCount` stepper, multi-select `serviceIds`, `sortBy`/`sortOrder`); `LocationListScreen` & `MapScreen` + `useLocationMap` share full filters without `modules/location` coupling (`0` cross-module imports in `src/modules/map/`), and `MapScreen` renders non-blocking GPS permission-denied banner with `"Mở Cài đặt"` (`Linking.openSettings()`).
+- **Alt/Exception Flows**: `2a` (empty results reset + API error `"Thử lại"`): **PASS**.
+- **Verification**: `LocationFilterModal.test.tsx`, `LocationListScreen.test.tsx`, `useLocationMap.test.ts`, `MapScreen.test.tsx`, `e2e/uc03-location-discovery.e2e.test.tsx`, and `e2e/uc03-live-fullstack.e2e.test.tsx` (`LIVE_E2E=1` HTTP+MySQL against `be-datn`).
 
 ### `UC-03.2`: Xem chi tiết địa điểm
-- **Status**: `[PARTIAL]`
-- **Main Flow**:
-  - **Works**: `LocationDetailScreen` fetches detail + related locations, renders gallery, amenities, map preview.
-  - **Fails**: Missing hourly/nightly/package pricing, availability checker, reviews, video playback (`ImageSwiper`), anti-self-booking guard; hardcodes `"5.0"`, `24` reviews, `"Nguyễn Văn Chủ"`, `"Superhost"`.
-- **Alt/Exception Flows**: `2a` (missing/inactive/locked): **PASS**.
-- **Gap Ref**: `MOB-03`, `MOB-08`, `MOB-20`, `MOB-21`, `MOB-22`
+- **Status**: `[PASS]`
+- **Main Flow**: `ImageSwiper` normalizes media URLs via `resolveMediaUrl`, detects `type.trim().toUpperCase() === "VIDEO"`, renders `"Video"` + play badge, and plays inline inside `Modal` via `react-native-webview` HTML5 `<video controls playsinline autoplay>` (`Q-01=A`); `LocationDetailScreen` removes all hardcoded fake defaults (`"5.0"`, `24`, `"Nguyễn Văn Chủ"`, `"Superhost"`), displays `"Chưa có đánh giá"` when `averageRating <= 0`, real `owner` (`fullName`, `phoneNumber`, `avatarUrl`), `quantity` rooms, `hourlyPrice`/`nightlyPrice`/`minHours`/`bufferMinutes`, Share confirmation, and owner anti-self-booking guard (`owner.id === user.id`).
+- **Alt/Exception Flows**: `2a` (`404` / `isActive === false || isLocked === true` -> `"Địa điểm hiện không khả dụng"` + `"Quay lại"`, skipping `404` query retry): **PASS**.
+- **Verification**: `ImageSwiper.test.tsx`, `LocationDetailScreen.test.tsx`, `e2e/uc03-location-discovery.e2e.test.tsx`, and `e2e/uc03-live-fullstack.e2e.test.tsx`.
 
 ### `UC-03.3`: Kiểm tra lịch phòng trống (Theo giờ / Theo đêm)
-- **Status**: `[MISSING]`
-- **Main Flow**: `LocationDetailScreen` lacks availability checker widget (`GET /booking/available-rooms`); `LocationBookingScreen` checks `NIGHTLY` only (no `HOURLY`).
-- **Alt/Exception Flows**: `2a`: **PARTIAL** (nightly only); `3a`: **PASS** (in `LocationBookingScreen` only).
-- **Gap Ref**: `MOB-03`, `MOB-04`
+- **Status**: `[PASS]`
+- **Main Flow**: `AvailabilityCheckerCard` mounted in `LocationDetailScreen` supports `NIGHTLY` and ISO `HOURLY` mode switching (`HOURLY` disabled without `hourlyPrice`, respecting `minHours`), pre/post-check `roomCount` stepper re-querying `GET /booking/available-rooms` and clamping to `availableRooms`, displaying `availableRooms`, `unitPrice`, `durationUnits`, `estimatedTotal`, and 15% `depositAmount`, and forwarding selected availability prefill params to `LocationBooking`.
+- **Alt/Exception Flows**: `2a` (`availableRooms === 0` or `isOwner` disables `"Đặt ngay"`): **PASS**; `3a` (`extractApiErrorMessage` Vietnamese validation errors): **PASS**.
+- **Verification**: `AvailabilityCheckerCard.test.tsx`, `e2e/uc03-location-discovery.e2e.test.tsx`, and `e2e/uc03-live-fullstack.e2e.test.tsx`.
 
 ### `UC-03.4`: Lưu / bỏ lưu địa điểm yêu thích
-- **Status**: `[MISMATCH]`
-- **Main Flow**: Authenticated toggle works via `POST /locations/:id/toggle-favourite`.
-- **Alt/Exception Flows**: `1a` (guest -> redirect to SignIn): **FAIL** (fires API call unauthenticated and fails silently); `2a` (404): **FAIL / SILENT**.
-- **Gap Ref**: `MOB-14`, `NEW`
+- **Status**: `[PASS]`
+- **Main Flow**: Shared `src/shared/hooks/useFavoriteAction.ts` wired into `HomeScreen`, `LocationListScreen`, `LocationDetailScreen`, `MapScreen`, and `WishlistScreen`; optimistic cache update + rollback across location lists, infinite queries, details, and map nearby cache with `extractApiErrorMessage`; `setLogoutCleanupHandler(() => queryClient.clear())` clears cached flags on logout.
+- **Alt/Exception Flows**: `1a` (guest tap per `Q-02=A` shows brief reminder and navigates directly to `Auth -> SignIn` with `0` API calls): **PASS**; `2a` (API/404 failure reverts optimistic state and surfaces error): **PASS**.
+- **Verification**: `LocationCard.test.tsx`, `e2e/uc03-location-discovery.e2e.test.tsx`, and `e2e/uc03-live-fullstack.e2e.test.tsx`.
 
 ### `UC-03.5`: Xem danh sách địa điểm yêu thích
 - **Status**: `[PASS]`
-- **Main Flow**: `WishlistScreen` handles guest prompt, infinite list (`isFavourite=true`), and unfavorite *(minor note: add `enabled: isAuthenticated` to query)*.
-- **Alt/Exception Flows**: `2a` (empty + `"Khám phá ngay"` CTA): **PASS**.
-- **Gap Ref**: `NONE`
+- **Main Flow**: `WishlistScreen` gates `useInfiniteLocationsQuery({ isFavourite: true, limit: 10 }, { enabled: isAuthenticated })`, renders `"Hiện không khả dụng"` badge on `LocationCard` when `isActive === false || isLocked === true` while keeping unfavourite heart enabled, and warns via `Alert.alert` on unavailable card tap instead of navigating to booking.
+- **Alt/Exception Flows**: `2a` (empty + `"Khám phá ngay"` CTA, plus error state + `"Thử lại"`): **PASS**.
+- **Verification**: `WishlistScreen.test.tsx`, `e2e/uc03-location-discovery.e2e.test.tsx`, and `e2e/uc03-live-fullstack.e2e.test.tsx`.
 
 ---
 

@@ -1,9 +1,9 @@
 # Session Handoff Task Checklist — `mobile-app`
 
 - **Updated**: `2026-12-18`
-- **Branch**: `002-uc02-mobile-notifications` (off `001-uc01-account-management`)
-- **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/mocked E2E/live full-stack HTTP E2E verified for `UC-01` and `UC-02`; `axiosClient.ts` reads `EXPO_PUBLIC_API_URL`.
-- **Audit Doc**: [usecase-audit.md](file:///d:/DATN/CODE/mobile-app/docs/usecase-audit.md) (`11 PASS / 7 PARTIAL / 2 MISMATCH / 4 MISSING / 22 N/A`; 24 Mobile-applicable)
+- **Branch**: `003-uc03-mobile-location-discovery` (off `002-uc02-mobile-notifications`)
+- **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/mocked E2E/live full-stack HTTP E2E verified for `UC-01`, `UC-02`, and `UC-03`; `axiosClient.ts` reads `EXPO_PUBLIC_API_URL`.
+- **Audit Doc**: [usecase-audit.md](file:///d:/DATN/CODE/mobile-app/docs/usecase-audit.md) (`15 PASS / 5 PARTIAL / 1 MISMATCH / 3 MISSING / 22 N/A`; 24 Mobile-applicable)
 - **Gap Doc**: [gap-analysis.md](file:///d:/DATN/CODE/mobile-app/docs/gap-analysis.md)
 - **Constitution**: [constitution.md](file:///d:/DATN/CODE/mobile-app/.specify/memory/constitution.md) (`v1.0.0`)
 
@@ -18,7 +18,7 @@
 - [x] Bootstrap Spec Kit, `constitution.md` (`v1.0.0`), `docs/gap-analysis.md`, `docs/usecase-audit.md`
 - [x] **UC-01 (`UC-01.1`–`UC-01.7`)** (`[PASS]` — `npm test` `13/13` suites / `33/33` tests, `npm run test:e2e` `6/6` offline E2E + `1/1` live full-stack HTTP+MySQL E2E `e2e/uc01-live-fullstack.e2e.test.tsx`, `npm run typecheck` `0` errors; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/001-uc01-account-management/spec.md))
 - [x] **UC-02 (`UC-02.1`, `UC-02.2`, `UC-02.4`; `2.3` N/A)** (`[PASS]` — `npm test` `19/19` suites / `78/78` tests, `npm run test:e2e` `8/8` offline E2E + `1/1` live full-stack HTTP+MySQL E2E `e2e/uc02-live-fullstack.e2e.test.tsx`, `npm run typecheck` `0` errors; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/002-uc02-mobile-notifications/spec.md))
-- [ ] **NEXT -> UC-03 (`UC-03.1`–`UC-03.5`)** (`PARTIAL`: `3.1`, `3.2`; `MISSING`: `3.3`; `MISMATCH`: `3.4`; `3.5` code works -> needs unit + E2E)
-- [ ] **UC-04 (`UC-04.1`–`UC-04.5`)** (`PARTIAL`: `4.1`–`4.5`)
+- [x] **UC-03 (`UC-03.1`–`UC-03.5`)** (`[PASS]` — `npm test` `28/28` suites / `99/99` tests, `npm run test:e2e` `11/11` offline E2E (`3/3` suites) + `1/1` live full-stack HTTP+MySQL E2E `e2e/uc03-live-fullstack.e2e.test.tsx`, `npm run typecheck` `0` errors; Independent Spec Reviewer `APPROVED`; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/003-uc03-mobile-location-discovery/spec.md))
+- [ ] **NEXT -> UC-04 (`UC-04.1`–`UC-04.5`)** (`PARTIAL`: `4.1`–`4.5`)
 - [ ] **UC-05 (`UC-05.1`; `5.2`, `5.3` N/A)** (`MISMATCH`: `5.1` Digital QR Ticket)
 - [ ] **UC-06 (`UC-06.1`–`UC-06.3`; `6.4` N/A)** (`MISSING`: `6.1`–`6.3`)

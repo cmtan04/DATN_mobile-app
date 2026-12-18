@@ -1,9 +1,11 @@
 import { axiosClient } from "@/shared/api/axiosClient";
+import { locationCatalog } from "@/shared/api/locationCatalog";
 import {
   LocationFilterParams,
   GetLocationsResponse,
   LocationType,
   LocationDetail,
+  ServiceCatalogItem,
   ToggleFavoriteResponse,
 } from "../types";
 
@@ -11,17 +13,15 @@ export const locationService = {
   getLocations: async (
     params?: LocationFilterParams
   ): Promise<GetLocationsResponse> => {
-    const response = await axiosClient.get<GetLocationsResponse>("/locations", {
-      params,
-    });
-    return response.data;
+    return locationCatalog.getLocations(params);
   },
 
   getLocationTypes: async (): Promise<LocationType[]> => {
-    const response = await axiosClient.get<LocationType[]>(
-      "/locations/location-types"
-    );
-    return response.data;
+    return locationCatalog.getLocationTypes();
+  },
+
+  getServices: async (): Promise<ServiceCatalogItem[]> => {
+    return locationCatalog.getServices();
   },
 
   getLocationDetail: async (id: number): Promise<LocationDetail> => {
@@ -37,9 +37,6 @@ export const locationService = {
   },
 
   toggleFavorite: async (id: number): Promise<ToggleFavoriteResponse> => {
-    const response = await axiosClient.post<ToggleFavoriteResponse>(
-      `/locations/${id}/toggle-favourite`
-    );
-    return response.data;
+    return locationCatalog.toggleFavorite(id);
   },
 };

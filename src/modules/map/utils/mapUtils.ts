@@ -1,4 +1,4 @@
-import { LocationItem } from "@/modules/location/types";
+import { LocationListItem } from "@/shared/types/location";
 import { MapMarkerItem } from "../types";
 
 const EARTH_RADIUS_KM = 6371;
@@ -78,7 +78,7 @@ export const parseCoordinate = (
  * Lọc danh sách địa điểm có tọa độ hợp lệ để hiển thị lên bản đồ
  */
 export const extractValidMarkers = (
-  locations: LocationItem[]
+  locations: LocationListItem[]
 ): MapMarkerItem[] => {
   if (!Array.isArray(locations)) {
     return [];
