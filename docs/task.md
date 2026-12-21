@@ -1,9 +1,9 @@
 # Session Handoff Task Checklist — `mobile-app`
 
 - **Updated**: `2026-12-21`
-- **Branch**: `005-uc05-mobile-qr-ticket` (off `004-uc04-mobile-booking-payment` @ `0a0156b`)
-- **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/mocked E2E/live full-stack HTTP E2E verified for `UC-01`–`UC-05`; `axiosClient.ts` reads `EXPO_PUBLIC_API_URL`.
-- **Audit Doc**: [usecase-audit.md](file:///d:/DATN/CODE/mobile-app/docs/usecase-audit.md) (`21 PASS / 0 PARTIAL / 0 MISMATCH / 3 MISSING / 22 N/A`; 24 Mobile-applicable)
+- **Branch**: `006-uc06-mobile-reviews` (off `005-uc05-mobile-qr-ticket` @ `e5359c3`)
+- **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/mocked E2E/live full-stack HTTP E2E verified for `UC-01`–`UC-06`; `axiosClient.ts` reads `EXPO_PUBLIC_API_URL`.
+- **Audit Doc**: [usecase-audit.md](file:///d:/DATN/CODE/mobile-app/docs/usecase-audit.md) (`24 PASS / 0 PARTIAL / 0 MISMATCH / 0 MISSING / 22 N/A`; **100% of 24 Mobile UCs PASS!**)
 - **Gap Doc**: [gap-analysis.md](file:///d:/DATN/CODE/mobile-app/docs/gap-analysis.md)
 - **Constitution**: [constitution.md](file:///d:/DATN/CODE/mobile-app/.specify/memory/constitution.md) (`v1.0.0`)
 
@@ -21,4 +21,4 @@
 - [x] **UC-03 (`UC-03.1`–`UC-03.5`)** (`[PASS]` — `npm test` `28/28` suites / `99/99` tests, `npm run test:e2e` `11/11` offline E2E (`3/3` suites) + `1/1` live full-stack HTTP+MySQL E2E `e2e/uc03-live-fullstack.e2e.test.tsx`, `npm run typecheck` `0` errors; Independent Spec Reviewer `APPROVED`; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/003-uc03-mobile-location-discovery/spec.md))
 - [x] **UC-04 (`UC-04.1`–`UC-04.5`)** (`[PASS]` — `npm run typecheck` `0`, `npm test` `32/32` suites / `107/107` tests, offline E2E `4/4` suites / `12/12` tests, live full-stack E2E `e2e/uc04-live-fullstack.e2e.test.tsx` `1/1` (`155 ms`); Independent Spec Review blockers fixed)
 - [x] **UC-05 (`UC-05.1`; `5.2`, `5.3` N/A)** -> `[PASS]` (`2026-12-21`; `npm run typecheck` `0`, `npm test` `33/33` / `110/110`, offline E2E `5/5` / `13/13`, live E2E `1/1` `185 ms`, Independent Spec Reviewer `APPROVED`)
-- [ ] **NEXT -> UC-06 (`UC-06.1`–`UC-06.3`; `6.4` N/A)** *(blocked on BE UC-06)* (`MISSING`: `6.1`–`6.3`)
+- [x] **UC-06 (`UC-06.1`–`UC-06.3`; `6.4` N/A)** -> `[PASS]` (`2026-12-21`; `npm run typecheck` `0`, `npm test` `34/34` / `111/111`, offline E2E `6/6` / `14/14`, live E2E `1/1` `131 ms`) — **100% of Mobile UCs complete!**
