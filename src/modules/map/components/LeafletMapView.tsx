@@ -42,7 +42,7 @@ const buildLeafletHtml = (
       width: 14px;
       height: 14px;
       border-radius: 7px;
-      background: #0b3d6b;
+      background: #18181b;
       border: 2.5px solid #ffffff;
       box-shadow: 0 2px 6px rgba(11, 61, 107, 0.45);
       z-index: 2;
@@ -69,7 +69,7 @@ const buildLeafletHtml = (
       padding: 5px 10px;
       border-radius: 999px;
       background: #ffffff;
-      color: #0b3d6b;
+      color: #18181b;
       font-weight: 800;
       font-size: 12px;
       white-space: nowrap;
@@ -78,9 +78,9 @@ const buildLeafletHtml = (
       transition: transform 0.18s ease, background-color 0.18s ease;
     }
     .price-pill--selected {
-      background: #0b3d6b;
+      background: #18181b;
       color: #ffffff;
-      border: 2px solid #d4a849;
+      border: 2px solid #e11d48;
       transform: scale(1.15);
       box-shadow: 0 6px 16px rgba(11, 61, 107, 0.38);
       z-index: 999 !important;
@@ -116,9 +116,9 @@ const buildLeafletHtml = (
 
     var radiusCircle = L.circle(currentCenter, {
       radius: currentRadiusKm * 1000,
-      color: '#0b3d6b',
+      color: '#18181b',
       weight: 1.5,
-      fillColor: '#0b3d6b',
+      fillColor: '#18181b',
       fillOpacity: 0.08,
       interactive: false
     }).addTo(map);
