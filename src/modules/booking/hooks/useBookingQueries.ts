@@ -25,8 +25,9 @@ export const useAvailableRooms = (
     enabled:
       enabled &&
       Boolean(params.locationId) &&
-      Boolean(params.startDate) &&
-      Boolean(params.endDate),
+      (params.bookingType === "HOURLY"
+        ? Boolean(params.startTime && params.endTime)
+        : Boolean(params.startDate && params.endDate)),
   });
 };
 

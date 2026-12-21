@@ -17,11 +17,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "Thời gian giữ chỗ tạm thời là bao lâu?",
-    a: "Hệ thống giữ phòng trong vòng 15 phút kể từ lúc tạo mã QR. Nếu quá thời gian này chưa thanh toán, đơn sẽ tự động hủy.",
+    a: "Hệ thống giữ phòng trong vòng 10 phút kể từ lúc tạo đơn. Nếu quá thời gian này chưa thanh toán, đơn sẽ tự động hủy.",
   },
   {
     q: "Chính sách hủy phòng và hoàn tiền như thế nào?",
-    a: "Bạn có thể hủy phòng tại mục Chuyến đi của tôi. Tỷ lệ hoàn tiền phụ thuộc vào thời điểm hủy so với ngày nhận phòng (hủy trước 7 ngày hoàn 100%, 3–7 ngày hoàn 80%).",
+    a: "Bạn có thể hủy phòng tại mục Chuyến đi của tôi. Hoàn 100% tiền cọc khi hủy trước 72 giờ nhận phòng, 50% từ 24 đến dưới 72 giờ, và 0% dưới 24 giờ.",
   },
   {
     q: "Tôi muốn đăng ký làm Chủ nhà thì làm thế nào?",

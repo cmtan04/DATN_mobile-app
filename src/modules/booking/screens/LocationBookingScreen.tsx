@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { useAuthStore } from "@/shared/stores/authStore";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { useLocationDetailQuery } from "@/modules/location/hooks/useLocationQueries";
 import { paymentService } from "@/modules/payment/services/paymentService";
 import { DateRangeModal } from "../components/DateRangeModal";
@@ -34,27 +35,49 @@ import {
 type Props = NativeStackScreenProps<RootStackParamList, "LocationBooking">;
 
 export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) => {
-  const { locationId } = route.params;
+  const {
+    locationId,
+    bookingType = "NIGHTLY",
+    startDate: paramStartDate,
+    endDate: paramEndDate,
+    startTime: paramStartTime,
+    endTime: paramEndTime,
+    roomCount: paramRoomCount,
+  } = route.params;
   const { user, isAuthenticated } = useAuthStore();
 
-  const [startDate, setStartDate] = useState<string>(() =>
-    toApiDateString(addDays(new Date(), 1))
+  const [startDate, setStartDate] = useState<string>(
+    () => paramStartDate || toApiDateString(addDays(new Date(), 1))
   );
-  const [endDate, setEndDate] = useState<string>(() =>
-    toApiDateString(addDays(new Date(), 2))
+  const [endDate, setEndDate] = useState<string>(
+    () => paramEndDate || toApiDateString(addDays(new Date(), 2))
   );
-  const [roomNumber, setRoomNumber] = useState<number>(1);
+  const [roomNumber, setRoomNumber] = useState<number>(paramRoomCount || 1);
   const [note, setNote] = useState<string>("");
   const [dateModalVisible, setDateModalVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const isHourly = bookingType === "HOURLY" && Boolean(paramStartTime && paramEndTime);
+
   const { data: location, isLoading: isLoadingLocation } =
     useLocationDetailQuery(locationId);
+
+  const isSelfBooking = Boolean(user?.id && location?.owner?.id === user.id);
 
   const {
     data: availability,
     isLoading: isCheckingRooms,
-  } = useAvailableRooms({ locationId, startDate, endDate });
+  } = useAvailableRooms(
+    isHourly
+      ? {
+          locationId,
+          bookingType: "HOURLY",
+          startTime: paramStartTime,
+          endTime: paramEndTime,
+          roomCount: roomNumber,
+        }
+      : { locationId, bookingType: "NIGHTLY", startDate, endDate, roomCount: roomNumber }
+  );
 
   const createBookingMutation = useCreateBooking();
 
@@ -65,8 +88,14 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
   );
 
   const totalAmount = useMemo(
-    () => calculateTotalAmount(location?.price ?? 0, nights, roomNumber),
-    [location?.price, nights, roomNumber]
+    () =>
+      availability?.estimatedTotal ??
+      calculateTotalAmount(location?.price ?? 0, nights, roomNumber),
+    [availability?.estimatedTotal, location?.price, nights, roomNumber]
+  );
+  const depositAmount = useMemo(
+    () => availability?.depositAmount ?? Math.round(totalAmount * 0.15),
+    [availability?.depositAmount, totalAmount]
   );
 
   const handleConfirmBooking = async () => {
@@ -86,6 +115,11 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
       return;
     }
 
+    if (isSelfBooking) {
+      Alert.alert("Không thể đặt", "Bạn không thể tự đặt cơ sở của chính mình.");
+      return;
+    }
+
     if (availableRooms < roomNumber) {
       Alert.alert("Hết phòng", "Số lượng phòng trống không đủ cho ngày đã chọn.");
       return;
@@ -93,25 +127,45 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
 
     setIsSubmitting(true);
     try {
-      const booking = await createBookingMutation.mutateAsync({
-        locationId,
-        startDate,
-        endDate,
-        roomNumber,
-        totalAmount,
-        currency: "VND",
-      });
+      const booking = await createBookingMutation.mutateAsync(
+        isHourly
+          ? {
+              locationId,
+              bookingType: "HOURLY",
+              startTime: paramStartTime,
+              endTime: paramEndTime,
+              roomNumber,
+              note: note.trim() || undefined,
+              currency: "VND",
+            }
+          : {
+              locationId,
+              bookingType: "NIGHTLY",
+              startDate,
+              endDate,
+              roomNumber,
+              note: note.trim() || undefined,
+              currency: "VND",
+            }
+      );
 
       const checkout = await paymentService.checkoutPayment({
         bookingCode: booking.bookingCode,
         note: note.trim() || undefined,
       });
 
+      const confirmedDeposit =
+        checkout.depositAmount ?? booking.depositAmount ?? checkout.ammount ?? depositAmount;
+
       navigation.replace("PaymentQRCode", {
+        paymentId: checkout.paymentId,
         qrCode: checkout.qrCode,
         orderCode: checkout.orderCode,
         bookingCode: booking.bookingCode,
-        amount: checkout.ammount || totalAmount,
+        amount: confirmedDeposit,
+        depositAmount: confirmedDeposit,
+        totalAmount: booking.totalAmount ?? totalAmount,
+        holdExpiresAt: checkout.holdExpiresAt ?? booking.holdExpiresAt,
         currency: booking.currency || "VND",
         locationId,
         accountName: checkout.accountName,
@@ -121,10 +175,10 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
         expiredAt: checkout.expiredAt,
       });
     } catch (error: unknown) {
-      const message =
-        (error as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Không thể tạo đơn đặt phòng. Vui lòng thử lại.";
-      Alert.alert("Đặt phòng thất bại", message);
+      Alert.alert(
+        "Đặt phòng thất bại",
+        extractApiErrorMessage(error, "Không thể tạo đơn đặt phòng. Vui lòng thử lại.")
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -271,27 +325,38 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
             <Text style={styles.totalLabel}>Tổng thanh toán</Text>
             <Text style={styles.totalValue}>{formatVnd(totalAmount)}</Text>
           </View>
+          <View style={styles.priceRow}>
+            <Text style={styles.priceLabel}>Đặt cọc giữ chỗ (15%)</Text>
+            <Text style={[styles.priceVal, { color: theme.colors.primary, fontWeight: "700" }]}>
+              {formatVnd(depositAmount)}
+            </Text>
+          </View>
+          <Text style={{ fontSize: 12, color: theme.colors.mutedForeground, marginTop: 4 }}>
+            Phòng sẽ được giữ chỗ trong 10 phút kể từ lúc tạo đơn.
+          </Text>
         </View>
       </ScrollView>
 
       {/* Sticky Footer */}
       <View style={styles.footer}>
         <View>
-          <Text style={styles.footerLabel}>Tổng cộng</Text>
-          <Text style={styles.footerPrice}>{formatVnd(totalAmount)}</Text>
+          <Text style={styles.footerLabel}>Cọc trước (15%)</Text>
+          <Text style={styles.footerPrice}>{formatVnd(depositAmount)}</Text>
         </View>
         <TouchableOpacity
           style={[
             styles.payBtn,
-            (isSubmitting || availableRooms === 0) && styles.payBtnDisabled,
+            (isSubmitting || availableRooms === 0 || isSelfBooking) && styles.payBtnDisabled,
           ]}
-          disabled={isSubmitting || availableRooms === 0}
+          disabled={isSubmitting || availableRooms === 0 || isSelfBooking}
           onPress={handleConfirmBooking}
         >
           {isSubmitting ? (
             <ActivityIndicator color={theme.colors.surface} />
           ) : (
-            <Text style={styles.payBtnText}>Tiến hành thanh toán</Text>
+            <Text style={styles.payBtnText}>
+              {isSelfBooking ? "Không thể tự đặt cơ sở của mình" : "Tiến hành thanh toán"}
+            </Text>
           )}
         </TouchableOpacity>
       </View>

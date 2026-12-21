@@ -1,7 +1,7 @@
 # Use-Case-by-Use-Case Audit — Mobile App (`mobile-app`)
 
 - **Repository**: `CODE/mobile-app`
-- **Audit Date**: `2026-12-16`
+- **Audit Date**: `2026-12-21` (UC-04 Completed; branch `004-uc04-mobile-booking-payment`)
 - **Reference Specs**:
   - `Báo cáo/Tuần 4/Tuan_04_Phan_tich_yeu_cau_SRS.md` (§4, `UC-01.1`–`UC-10.4`)
   - `Báo cáo/Tuần 5/Tuan_05_Thiet_ke_he_thong.md` (§2.1, §3.3, §3.4, §5.2, §6.2)
@@ -11,8 +11,8 @@
 
 | Status | Count | Use Cases |
 | :--- | :---: | :--- |
-| **`PASS`** | **15** | `UC-01.1`, `UC-01.2`, `UC-01.3`, `UC-01.4`, `UC-01.5`, `UC-01.6`, `UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`, `UC-03.2`, `UC-03.3`, `UC-03.4`, `UC-03.5` |
-| **`PARTIAL`** | **5** | `UC-04.1`, `UC-04.2`, `UC-04.3`, `UC-04.4`, `UC-04.5` |
+| **`PASS`** | **20** | `UC-01.1`–`UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`–`UC-03.5`, `UC-04.1`–`UC-04.5` |
+| **`PARTIAL`** | **0** | — |
 | **`MISMATCH`** | **1** | `UC-05.1` |
 | **`MISSING`** | **3** | `UC-06.1`, `UC-06.2`, `UC-06.3` |
 | **`N/A`** | **22** | `UC-02.3`, `UC-05.2`, `UC-05.3`, `UC-06.4`, `UC-07.1`–`UC-07.7`, `UC-08.1`–`UC-08.3`, `UC-09.1`–`UC-09.4`, `UC-10.1`–`UC-10.4` |
@@ -130,34 +130,24 @@
 ## UC-04: Đặt phòng
 
 ### `UC-04.1`: Tạo đơn đặt phòng
-- **Status**: `[PARTIAL]`
-- **Main Flow**: `LocationBookingScreen` creates `NIGHTLY` booking + checkout, **but** lacks `HOURLY` & `PKG` (`pricingId`) modes, drops `note` from `POST /booking`, lacks anti-self-booking guard, and hold countdown is 15m instead of 10m.
-- **Alt/Exception Flows**: `2a`: **PARTIAL**; `3a`: **PASS**; `4a` (10m expiry): **MISMATCH** (`15 * 60`).
-- **Gap Ref**: `MOB-04`, `MOB-05`, `MOB-22`
+- **Status**: `[PASS]`
+- **Verification (`2026-12-21`)**: Updated `LocationBookingScreen` (`HOURLY`/`NIGHTLY` + `useAvailableRooms` enabled fix, anti-self-booking guard, `note`, 15% deposit + 10m hold notice, `paymentId`/`holdExpiresAt` handoff) and `SupportScreen` copy. Verified via `typecheck`, Jest unit, offline E2E, and live `e2e/uc04-live-fullstack.e2e.test.tsx`.
 
 ### `UC-04.2`: Thanh toán cọc trực tuyến (Quét VietQR PayOS)
-- **Status**: `[PARTIAL]`
-- **Main Flow**: `PaymentQRCodeScreen` renders VietQR + `react-native-sse`, **but** shows 100% total instead of 15% deposit breakdown, passes `orderCode` as `paymentId`, ignores `FAILED`/`EXPIRED`/`CANCELLED` SSE events & lacks fallback polling, uses 15m timer, and doesn't prefetch QR ticket on confirmation.
-- **Alt/Exception Flows**: `1a`: **PARTIAL** (`MyBookingsScreen:108` swallows checkout error).
-- **Gap Ref**: `MOB-05`, `MOB-15`, `MOB-16`, `NEW`
+- **Status**: `[PASS]`
+- **Verification (`2026-12-21`)**: `usePaymentStream` sends `audience=client`, filters by `paymentId`, handles `PAID`/`CONFIRMED` + `FAILED`/`CANCELLED`/`EXPIRED`. `PaymentQRCodeScreen` uses server `holdExpiresAt` (10m default), 5s polling, `settle` outside state updater, 15% deposit breakdown, and 502 reload-verify. Verified in `PaymentQRCodeScreen.test.tsx` and offline E2E.
 
 ### `UC-04.3`: Hủy đặt phòng
-- **Status**: `[PARTIAL]`
-- **Main Flow**: Cancel works for `CONFIRMED` in `MyBookingsScreen` and during checkout, **but** unpaid `CREATED`/`PENDING_PAYMENT` bookings have no cancel button in `MyBookingsScreen`.
-- **Alt/Exception Flows**: `3a`: **PASS**.
-- **Gap Ref**: `MOB-06`
+- **Status**: `[PASS]`
+- **Verification (`2026-12-21`)**: Cancel enabled on `CREATED (0)`, `PENDING_PAYMENT (1)`, and `CONFIRMED (2)`; 502 reload-verification before closing modal/navigating; reset cancel form fields on close. Verified in `MyBookingsScreen.test.tsx`, offline E2E, and live full-stack E2E.
 
 ### `UC-04.4`: Tạo yêu cầu hoàn tiền (Theo chính sách hủy)
-- **Status**: `[PARTIAL]`
-- **Main Flow**: Cancel modal collects bank fields, **but** lacks `100%`/`50%`/`0%` refund tier preview (`SupportScreen` states wrong `"80%"`) and sends empty bank fields as `undefined` without validation.
-- **Alt/Exception Flows**: `2a` (required bank fields): **FAIL**; `3a` (`< 24h` `0%`): **PARTIAL**.
-- **Gap Ref**: `MOB-06`
+- **Status**: `[PASS]`
+- **Verification (`2026-12-21`)**: `computeRefundPreview` (`>=72h` `100%`, `24–72h` `50%`, `<24h` `0%`, `NIGHTLY` `14:00 GMT+7 = 07:00 UTC`), bank fields hidden & omitted when unpaid or `0%`, validated required when `>0%`. Verified in `bookingUtils.test.ts` and `MyBookingsScreen.test.tsx`.
 
 ### `UC-04.5`: Xem lịch sử đặt phòng
-- **Status**: `[PARTIAL]`
-- **Main Flow**: `MyBookingsScreen` (`GET /booking/me`) supports search, tabs, continue payment, QR ticket, **but** omits `CHECKED_IN` & refund status, limits `"Xem chi tiết"` to `CONFIRMED`, lacks `"Viết đánh giá"` for `COMPLETED`, and hardcodes `page: 1, limit: 20` without pagination.
-- **Alt/Exception Flows**: `3a` (empty): **PARTIAL** (missing search CTA).
-- **Gap Ref**: `MOB-06`, `MOB-09`, `NEW`
+- **Status**: `[PASS]`
+- **Verification (`2026-12-21`)**: Added `CREATED` tab, accumulating `"Tải thêm"` pagination, `"Xem chi tiết"` on all statuses with `PAYMENT_STATUS_LABELS`/`depositAmount`/`refundStatus`/`refundAmount`, `"Tiếp tục thanh toán"` with real error surfacing, and `"Khám phá ngay"` empty CTA. Verified in unit, offline E2E, and live full-stack E2E.
 
 ---
 

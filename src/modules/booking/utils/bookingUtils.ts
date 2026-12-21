@@ -57,3 +57,118 @@ export function addDays(date: Date, days: number): Date {
   next.setDate(next.getDate() + days);
   return next;
 }
+
+export const PAYMENT_STATUS_LABELS: Record<number, string> = {
+  0: "Chưa thanh toán",
+  1: "Đã cọc",
+  2: "Thanh toán thất bại",
+  3: "Đã hủy thanh toán",
+  4: "Hết hạn thanh toán",
+  5: "Đang xử lý hoàn tiền",
+  6: "Đã hoàn tiền",
+};
+
+export interface RefundPreview {
+  isPaid: boolean;
+  depositAmount: number;
+  refundPercentage: 0 | 50 | 100;
+  refundAmount: number;
+  cancellationFee: number;
+  requiresBankInfo: boolean;
+}
+
+/** Compute refund tier preview matching be-datn (72h=100%, 24h=50%, <24h=0%). */
+export function computeRefundPreview(
+  booking: {
+    status: number;
+    bookingType?: "HOURLY" | "NIGHTLY";
+    startDate?: string | null;
+    startTime?: string | null;
+    totalAmount: number;
+    depositAmount?: number | null;
+    paymentStatus?: number | null;
+  },
+  now: Date = new Date()
+): RefundPreview {
+  const depositAmount =
+    typeof booking.depositAmount === "number" && booking.depositAmount >= 0
+      ? booking.depositAmount
+      : Math.round((booking.totalAmount || 0) * 0.15);
+
+  const isPaid =
+    booking.status === 2 &&
+    booking.paymentStatus !== 0 &&
+    booking.paymentStatus !== null &&
+    booking.paymentStatus !== 2 &&
+    booking.paymentStatus !== 3 &&
+    booking.paymentStatus !== 4;
+
+  if (!isPaid) {
+    return {
+      isPaid: false,
+      depositAmount,
+      refundPercentage: 0,
+      refundAmount: 0,
+      cancellationFee: 0,
+      requiresBankInfo: false,
+    };
+  }
+
+  let checkInAt: Date | null = null;
+  if (booking.bookingType === "HOURLY" && booking.startTime) {
+    checkInAt = new Date(booking.startTime);
+  } else if (booking.startDate) {
+    const datePart = booking.startDate.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+      checkInAt = new Date(`${datePart}T07:00:00.000Z`);
+    } else {
+      checkInAt = new Date(booking.startDate);
+    }
+  }
+
+  if (!checkInAt || Number.isNaN(checkInAt.getTime())) {
+    return {
+      isPaid: true,
+      depositAmount,
+      refundPercentage: 0,
+      refundAmount: 0,
+      cancellationFee: depositAmount,
+      requiresBankInfo: false,
+    };
+  }
+
+  const diffHours = (checkInAt.getTime() - now.getTime()) / 3_600_000;
+  const refundPercentage: 0 | 50 | 100 =
+    diffHours >= 72 ? 100 : diffHours >= 24 ? 50 : 0;
+  const refundAmount = Math.round((depositAmount * refundPercentage) / 100);
+  const cancellationFee = depositAmount - refundAmount;
+
+  return {
+    isPaid: true,
+    depositAmount,
+    refundPercentage,
+    refundAmount,
+    cancellationFee,
+    requiresBankInfo: refundPercentage > 0,
+  };
+}
+
+/** Remaining hold seconds preferring server ISO holdExpiresAt over legacy expiredAt (default 10m). */
+export function computeHoldRemainingSeconds(
+  holdExpiresAt?: string | null,
+  expiredAt?: number,
+  fallbackSeconds = 600,
+  nowMs = Date.now()
+): number {
+  if (holdExpiresAt) {
+    const targetMs = Date.parse(holdExpiresAt);
+    if (Number.isFinite(targetMs)) {
+      return Math.max(0, Math.floor((targetMs - nowMs) / 1000));
+    }
+  }
+  if (typeof expiredAt === "number" && Number.isFinite(expiredAt) && expiredAt > 0) {
+    const targetMs = expiredAt > 1e12 ? expiredAt : expiredAt * 1000;
+    return Math.max(0, Math.floor((targetMs - nowMs) / 1000));
+  }
+  return fallbackSeconds;
+}

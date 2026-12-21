@@ -27,16 +27,21 @@ import {
   useMyBookings,
 } from "@/modules/booking/hooks/useBookingQueries";
 import {
+  PAYMENT_STATUS_LABELS,
+  computeRefundPreview,
   formatDateDisplay,
   formatVnd,
 } from "@/modules/booking/utils/bookingUtils";
+import { bookingService } from "@/modules/booking/services/bookingService";
 import { paymentService } from "@/modules/payment/services/paymentService";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { useQueryClient } from "@tanstack/react-query";
 
 type Props = NativeStackScreenProps<RootStackParamList, "MyBookings">;
 
 const STATUS_TABS: Array<{ label: string; value?: BookingStatusType }> = [
   { label: "Tất cả", value: undefined },
+  { label: "Mới tạo", value: BookingStatus.CREATED },
   { label: "Chờ thanh toán", value: BookingStatus.PENDING_PAYMENT },
   { label: "Đã xác nhận", value: BookingStatus.CONFIRMED },
   { label: "Hoàn thành", value: BookingStatus.COMPLETED },
@@ -46,6 +51,7 @@ const STATUS_TABS: Array<{ label: string; value?: BookingStatusType }> = [
 const getStatusBadge = (status: BookingStatusType) => {
   switch (status) {
     case BookingStatus.CREATED:
+      return { label: "Mới tạo", color: theme.colors.warning };
     case BookingStatus.PENDING_PAYMENT:
       return { label: "Chờ thanh toán", color: theme.colors.warning };
     case BookingStatus.CONFIRMED:
@@ -65,6 +71,8 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
     BookingStatusType | undefined
   >(undefined);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [extraBookings, setExtraBookings] = useState<UserBookingItem[]>([]);
   const [detailBooking, setDetailBooking] = useState<UserBookingItem | null>(
     null
   );
@@ -78,13 +86,29 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
   const [isProcessing, setIsProcessing] = useState(false);
 
   const { data, isLoading, isRefetching, refetch } = useMyBookings({
-    page: 1,
+    page,
     limit: 20,
     status: selectedStatus,
     search: search.trim() || undefined,
   });
 
-  const bookings = data?.data ?? [];
+  const pageBookings = data?.data ?? [];
+  const bookings = React.useMemo(() => {
+    if (page === 1) return pageBookings;
+    const seen = new Set(extraBookings.map((b) => b.id));
+    return [...extraBookings, ...pageBookings.filter((b) => !seen.has(b.id))];
+  }, [extraBookings, page, pageBookings]);
+  const meta = data?.meta;
+  const hasMore = Boolean(meta && meta.page < meta.totalPages);
+  const cancelPreview = cancelTarget ? computeRefundPreview(cancelTarget) : null;
+
+  const resetCancelForm = () => {
+    setCancelTarget(null);
+    setCancelReason("");
+    setBankName("");
+    setAccountNumber("");
+    setAccountHolder("");
+  };
 
   const handleContinuePayment = async (item: UserBookingItem) => {
     setIsProcessing(true);
@@ -92,11 +116,17 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
       const checkout = await paymentService.checkoutPayment({
         bookingCode: item.bookingCode,
       });
+      const confirmedDeposit =
+        checkout.depositAmount ?? item.depositAmount ?? checkout.ammount;
       navigation.navigate("PaymentQRCode", {
+        paymentId: checkout.paymentId,
         qrCode: checkout.qrCode,
         orderCode: checkout.orderCode,
         bookingCode: item.bookingCode,
-        amount: checkout.ammount || item.totalAmount,
+        amount: confirmedDeposit,
+        depositAmount: confirmedDeposit,
+        totalAmount: item.totalAmount,
+        holdExpiresAt: checkout.holdExpiresAt ?? item.holdExpiresAt,
         currency: item.currency || "VND",
         locationId: item.location.id,
         accountName: checkout.accountName,
@@ -105,33 +135,79 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
         description: checkout.description,
         expiredAt: checkout.expiredAt,
       });
-    } catch {
-      Alert.alert("Lỗi", "Không thể khởi tạo thanh toán cho đơn này.");
+    } catch (err: unknown) {
+      Alert.alert(
+        "Lỗi",
+        extractApiErrorMessage(err, "Không thể khởi tạo thanh toán cho đơn này.")
+      );
     } finally {
       setIsProcessing(false);
     }
   };
 
   const handleConfirmCancel = async () => {
-    if (!cancelTarget) return;
+    if (!cancelTarget || !cancelPreview) return;
+
+    if (
+      cancelPreview.requiresBankInfo &&
+      (!bankName.trim() || !accountNumber.trim() || !accountHolder.trim())
+    ) {
+      Alert.alert(
+        "Thiếu thông tin",
+        "Vui lòng nhập đầy đủ tên ngân hàng, số tài khoản và tên chủ tài khoản để nhận hoàn tiền."
+      );
+      return;
+    }
+
     setIsProcessing(true);
     try {
       const res = await paymentService.cancelBooking({
         bookingCode: cancelTarget.bookingCode,
         reason: cancelReason.trim() || "Khách hàng yêu cầu hủy",
-        bankName: bankName.trim() || undefined,
-        accountNumber: accountNumber.trim() || undefined,
-        accountHolder: accountHolder.trim() || undefined,
+        ...(cancelPreview.requiresBankInfo
+          ? {
+              bankName: bankName.trim(),
+              accountNumber: accountNumber.trim(),
+              accountHolder: accountHolder.trim().toUpperCase(),
+            }
+          : {}),
       });
-      setCancelTarget(null);
-      setCancelReason("");
+      resetCancelForm();
+      setPage(1);
+      setExtraBookings([]);
       queryClient.invalidateQueries({ queryKey: bookingKeys.all });
       Alert.alert("Đã hủy đơn", res.message || "Hủy đặt phòng thành công.");
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message || "Không thể hủy đơn lúc này.";
-      Alert.alert("Hủy thất bại", msg);
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 502) {
+        try {
+          const check = await bookingService.getMyBookings({
+            search: cancelTarget.bookingCode,
+            page: 1,
+            limit: 10,
+          });
+          const reloaded = check.data.find(
+            (b) => b.bookingCode === cancelTarget.bookingCode
+          );
+          queryClient.invalidateQueries({ queryKey: bookingKeys.all });
+          if (reloaded?.status === BookingStatus.CANCELLED) {
+            resetCancelForm();
+            setPage(1);
+            setExtraBookings([]);
+            Alert.alert(
+              "Đã hủy đơn",
+              "Đơn đã được hủy. Liên kết thanh toán PayOS đang được đóng tự động."
+            );
+            return;
+          }
+        } catch {
+          // Fall through to error alert
+        }
+      }
+      Alert.alert(
+        "Hủy thất bại",
+        extractApiErrorMessage(err, "Không thể hủy đơn lúc này.")
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -151,7 +227,11 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
           placeholder="Tìm theo mã đơn hoặc tên homestay..."
           placeholderTextColor={theme.colors.mutedForeground}
           value={search}
-          onChangeText={setSearch}
+          onChangeText={(text) => {
+            setSearch(text);
+            setPage(1);
+            setExtraBookings([]);
+          }}
         />
       </View>
 
@@ -168,7 +248,11 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
               <TouchableOpacity
                 key={tab.label}
                 style={[styles.tabPill, active && styles.tabPillActive]}
-                onPress={() => setSelectedStatus(tab.value)}
+                onPress={() => {
+                  setSelectedStatus(tab.value);
+                  setPage(1);
+                  setExtraBookings([]);
+                }}
               >
                 <Text style={[styles.tabText, active && styles.tabTextActive]}>
                   {tab.label}
@@ -193,7 +277,11 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={() => refetch()}
+              onRefresh={() => {
+                setPage(1);
+                setExtraBookings([]);
+                refetch();
+              }}
               colors={[theme.colors.primary]}
             />
           }
@@ -239,17 +327,35 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                 </View>
 
                 <View style={styles.actionsRow}>
+                  <TouchableOpacity
+                    style={styles.outlineAction}
+                    onPress={() => setDetailBooking(item)}
+                  >
+                    <Text style={styles.outlineActionText}>Xem chi tiết</Text>
+                  </TouchableOpacity>
+
                   {(item.status === BookingStatus.CREATED ||
                     item.status === BookingStatus.PENDING_PAYMENT) && (
-                    <TouchableOpacity
-                      style={styles.primaryAction}
-                      disabled={isProcessing}
-                      onPress={() => handleContinuePayment(item)}
-                    >
-                      <Text style={styles.primaryActionText}>
-                        Thanh toán ngay
-                      </Text>
-                    </TouchableOpacity>
+                    <>
+                      {(!item.holdExpiresAt ||
+                        Date.parse(item.holdExpiresAt) > Date.now()) && (
+                        <TouchableOpacity
+                          style={styles.primaryAction}
+                          disabled={isProcessing}
+                          onPress={() => handleContinuePayment(item)}
+                        >
+                          <Text style={styles.primaryActionText}>
+                            Tiếp tục thanh toán
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        style={styles.dangerAction}
+                        onPress={() => setCancelTarget(item)}
+                      >
+                        <Text style={styles.dangerActionText}>Hủy đơn</Text>
+                      </TouchableOpacity>
+                    </>
                   )}
 
                   {item.status === BookingStatus.CONFIRMED && (
@@ -266,18 +372,10 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                         <Text style={styles.primaryActionText}>Vé QR</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={styles.outlineAction}
-                        onPress={() => setDetailBooking(item)}
-                      >
-                        <Text style={styles.outlineActionText}>
-                          Xem chi tiết
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
                         style={styles.dangerAction}
                         onPress={() => setCancelTarget(item)}
                       >
-                        <Text style={styles.dangerActionText}>Hủy phòng</Text>
+                        <Text style={styles.dangerActionText}>Hủy đơn</Text>
                       </TouchableOpacity>
                     </>
                   )}
@@ -298,6 +396,19 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             );
           }}
+          ListFooterComponent={
+            hasMore ? (
+              <TouchableOpacity
+                style={[styles.outlineAction, { marginTop: theme.spacing.md, alignSelf: "center" }]}
+                onPress={() => {
+                  setExtraBookings(bookings);
+                  setPage((p) => p + 1);
+                }}
+              >
+                <Text style={styles.outlineActionText}>Tải thêm</Text>
+              </TouchableOpacity>
+            ) : null
+          }
           ListEmptyComponent={
             <View style={styles.centerBox}>
               <Ionicons
@@ -306,6 +417,14 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                 color={theme.colors.mutedForeground}
               />
               <Text style={styles.emptyText}>Chưa có đơn đặt phòng nào</Text>
+              <TouchableOpacity
+                style={[styles.primaryAction, { marginTop: theme.spacing.md }]}
+                onPress={() =>
+                  navigation.navigate("MainTabs", { screen: "HomeTab" })
+                }
+              >
+                <Text style={styles.primaryActionText}>Khám phá ngay</Text>
+              </TouchableOpacity>
             </View>
           }
         />
@@ -341,6 +460,33 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                 <Text style={styles.detailLine}>
                   Tổng tiền: <Text style={styles.bold}>{formatVnd(detailBooking.totalAmount)}</Text>
                 </Text>
+                <Text style={styles.detailLine}>
+                  Thanh toán:{" "}
+                  <Text style={styles.bold}>
+                    {typeof detailBooking.paymentStatus === "number"
+                      ? (PAYMENT_STATUS_LABELS[detailBooking.paymentStatus] ?? "Chưa xác định")
+                      : "Chưa có thông tin thanh toán"}
+                  </Text>
+                </Text>
+                {typeof detailBooking.depositAmount === "number" && (
+                  <Text style={styles.detailLine}>
+                    Tiền cọc:{" "}
+                    <Text style={styles.bold}>{formatVnd(detailBooking.depositAmount)}</Text>
+                  </Text>
+                )}
+                {detailBooking.holdExpiresAt && (
+                  <Text style={styles.detailLine}>
+                    Hạn giữ chỗ: {detailBooking.holdExpiresAt}
+                  </Text>
+                )}
+                {detailBooking.refundStatus && (
+                  <Text style={styles.detailLine}>
+                    Hoàn tiền:{" "}
+                    <Text style={styles.bold}>
+                      {detailBooking.refundStatus} ({formatVnd(detailBooking.refundAmount ?? 0)})
+                    </Text>
+                  </Text>
+                )}
                 {detailBooking.status === BookingStatus.CONFIRMED && (
                   <TouchableOpacity
                     style={[styles.primaryAction, { marginTop: theme.spacing.md }]}
@@ -370,10 +516,35 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Hủy đặt phòng & Hoàn tiền</Text>
-              <TouchableOpacity onPress={() => setCancelTarget(null)}>
+              <TouchableOpacity onPress={resetCancelForm}>
                 <Ionicons name="close" size={24} color={theme.colors.foreground} />
               </TouchableOpacity>
             </View>
+
+            {cancelPreview && (
+              <View style={{ marginBottom: theme.spacing.md, gap: 4 }}>
+                {cancelPreview.isPaid ? (
+                  <>
+                    <Text style={styles.detailLine}>
+                      Cọc đã thanh toán: <Text style={styles.bold}>{formatVnd(cancelPreview.depositAmount)}</Text>
+                    </Text>
+                    <Text style={styles.detailLine}>
+                      Hoàn dự kiến ({cancelPreview.refundPercentage}%):{" "}
+                      <Text style={styles.bold}>{formatVnd(cancelPreview.refundAmount)}</Text>
+                    </Text>
+                    {cancelPreview.cancellationFee > 0 && (
+                      <Text style={styles.detailLine}>
+                        Phí hủy: <Text style={styles.bold}>{formatVnd(cancelPreview.cancellationFee)}</Text>
+                      </Text>
+                    )}
+                  </>
+                ) : (
+                  <Text style={styles.detailLine}>
+                    Đơn chưa thanh toán (hủy không mất phí).
+                  </Text>
+                )}
+              </View>
+            )}
 
             <TextInput
               style={styles.modalInput}
@@ -382,28 +553,32 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
               value={cancelReason}
               onChangeText={setCancelReason}
             />
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Tên ngân hàng nhận hoàn tiền"
-              placeholderTextColor={theme.colors.mutedForeground}
-              value={bankName}
-              onChangeText={setBankName}
-            />
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Số tài khoản nhận tiền"
-              placeholderTextColor={theme.colors.mutedForeground}
-              value={accountNumber}
-              onChangeText={setAccountNumber}
-              keyboardType="number-pad"
-            />
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Tên chủ tài khoản (VIẾT HOA)"
-              placeholderTextColor={theme.colors.mutedForeground}
-              value={accountHolder}
-              onChangeText={setAccountHolder}
-            />
+            {cancelPreview?.requiresBankInfo && (
+              <>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="Tên ngân hàng nhận hoàn tiền"
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  value={bankName}
+                  onChangeText={setBankName}
+                />
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="Số tài khoản nhận tiền"
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  value={accountNumber}
+                  onChangeText={setAccountNumber}
+                  keyboardType="number-pad"
+                />
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="Tên chủ tài khoản (VIẾT HOA)"
+                  placeholderTextColor={theme.colors.mutedForeground}
+                  value={accountHolder}
+                  onChangeText={setAccountHolder}
+                />
+              </>
+            )}
 
             <TouchableOpacity
               style={styles.confirmCancelBtn}
