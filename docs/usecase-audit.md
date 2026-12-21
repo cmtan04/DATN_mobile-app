@@ -1,7 +1,7 @@
 # Use-Case-by-Use-Case Audit — Mobile App (`mobile-app`)
 
 - **Repository**: `CODE/mobile-app`
-- **Audit Date**: `2026-12-21` (UC-04 Completed; branch `004-uc04-mobile-booking-payment`)
+- **Audit Date**: `2026-12-21` (UC-05.1 Completed; branch `005-uc05-mobile-qr-ticket`)
 - **Reference Specs**:
   - `Báo cáo/Tuần 4/Tuan_04_Phan_tich_yeu_cau_SRS.md` (§4, `UC-01.1`–`UC-10.4`)
   - `Báo cáo/Tuần 5/Tuan_05_Thiet_ke_he_thong.md` (§2.1, §3.3, §3.4, §5.2, §6.2)
@@ -11,9 +11,9 @@
 
 | Status | Count | Use Cases |
 | :--- | :---: | :--- |
-| **`PASS`** | **20** | `UC-01.1`–`UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`–`UC-03.5`, `UC-04.1`–`UC-04.5` |
+| **`PASS`** | **21** | `UC-01.1`–`UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`–`UC-03.5`, `UC-04.1`–`UC-04.5`, `UC-05.1` |
 | **`PARTIAL`** | **0** | — |
-| **`MISMATCH`** | **1** | `UC-05.1` |
+| **`MISMATCH`** | **0** | — |
 | **`MISSING`** | **3** | `UC-06.1`, `UC-06.2`, `UC-06.3` |
 | **`N/A`** | **22** | `UC-02.3`, `UC-05.2`, `UC-05.3`, `UC-06.4`, `UC-07.1`–`UC-07.7`, `UC-08.1`–`UC-08.3`, `UC-09.1`–`UC-09.4`, `UC-10.1`–`UC-10.4` |
 | **Total** | **46** | `UC-01.1` – `UC-10.4` (24 Mobile-applicable) |
@@ -154,10 +154,10 @@
 ## UC-05: Xác thực nhận và trả phòng (Check-in / Check-out)
 
 ### `UC-05.1`: Xem / xuất trình vé điện tử QR
-- **Status**: `[MISMATCH]`
-- **Main Flow**: `BookingTicketScreen` never calls `GET /booking/:bookingCode/ticket`, builds an unsigned client JSON payload (`buildTicketQrPayload`), hardcodes `"14:00"`/`"12:00"` times, and only caches when opened (`MOB-16`).
-- **Alt/Exception Flows**: `1a` (unpaid/cancelled): **MISMATCH** (still renders QR code when status `!== CONFIRMED`).
-- **Gap Ref**: `MOB-07`, `MOB-16`, `NEW`
+- **Status**: `[PASS]`
+- **Main Flow**: Removed unsigned `buildTicketQrPayload`; `BookingTicketScreen` always fetches signed `STH1.*` ticket via `GET /booking/:bookingCode/ticket`, caches valid `[CONFIRMED, CHECKED_IN]` tickets in `expo-secure-store` (`ticket_cache_v2_*`) for offline fallback, blocks QR rendering on `400`/`403`/`404` without stale cache fallback, and displays real guest/location/times/status (`BookingStatus.CHECKED_IN = 5`). `MyBookingsScreen` adds `"Đã nhận phòng"` tab/badge, shows `"Vé QR"` for `CONFIRMED`/`CHECKED_IN`, and hides `"Hủy đơn"` for `CHECKED_IN`.
+- **Verification (`2026-12-21`)**: `npm run typecheck` (`0`), `npm test` (`33/33` suites, `110/110` tests), offline E2E (`5/5` suites, `13/13` tests), live full-stack `e2e/uc05-live-fullstack.e2e.test.tsx` (`1/1`, `185 ms`), Independent Spec Reviewer `APPROVED` (`0` blockers).
+- **Gap Ref**: Resolved (`MOB-07`, `MOB-16`).
 
 ### `UC-05.2` & `UC-05.3`: Quét QR Check-in / Xác nhận Check-out
 - **Status**: `[N/A]` (Scoped to Web CMS `aud = "cms"` per Tuần 5 §2.1, §3.3, §5.2, §6.2)

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -13,74 +13,92 @@ import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
-import { BookingStatus, UserBookingItem } from "@/shared/types";
+import { BookingStatus, BookingTicketResponse } from "@/shared/types";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { bookingService } from "../services/bookingService";
 import { formatDateDisplay, formatVnd } from "../utils/bookingUtils";
-import { buildTicketQrPayload, ticketCache } from "../utils/ticketUtils";
+import { isEligibleSignedTicket, ticketCache } from "../utils/ticketUtils";
 
 type Props = NativeStackScreenProps<RootStackParamList, "BookingTicket">;
 
 export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
-  const { bookingCode, booking: initialBooking } = route.params;
+  const { bookingCode } = route.params;
 
-  const [booking, setBooking] = useState<UserBookingItem | null>(
-    initialBooking ?? null
-  );
-  const [isLoading, setIsLoading] = useState(!initialBooking);
+  const [ticket, setTicket] = useState<BookingTicketResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isOfflineCache, setIsOfflineCache] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const handleRetry = useCallback(() => {
+    setAttempt((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
 
-    const resolveBooking = async () => {
-      if (initialBooking) {
-        await ticketCache.save(initialBooking);
-        return;
-      }
-
+    const loadTicket = async () => {
       setIsLoading(true);
+      setErrorMsg(null);
       try {
-        const res = await bookingService.getMyBookings({
-          search: bookingCode,
-          limit: 1,
-        });
-        const matched =
-          res.data.find((b) => b.bookingCode === bookingCode) ?? res.data[0];
-
-        if (mounted && matched) {
-          setBooking(matched);
-          setIsOfflineCache(false);
-          await ticketCache.save(matched);
+        const fetched = await bookingService.getBookingTicket(bookingCode);
+        if (!mounted) return;
+        if (!isEligibleSignedTicket(fetched)) {
+          setTicket(null);
+          setErrorMsg("Đơn đặt phòng chưa đủ điều kiện xuất vé điện tử QR.");
           return;
         }
-      } catch {
-        // Mất mạng -> fallback sang cache offline
-      }
-
-      const cached = await ticketCache.get(bookingCode);
-      if (mounted) {
-        if (cached) {
-          setBooking(cached);
-          setIsOfflineCache(true);
+        setTicket(fetched);
+        setIsOfflineCache(false);
+        await ticketCache.save(fetched);
+        return;
+      } catch (err) {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 400 || status === 403 || status === 404) {
+          if (mounted) {
+            setTicket(null);
+            setIsOfflineCache(false);
+            setErrorMsg(
+              extractApiErrorMessage(
+                err,
+                "Đơn đặt phòng không đủ điều kiện hiển thị vé QR."
+              )
+            );
+          }
+          return;
         }
-      }
-      if (mounted) {
-        setIsLoading(false);
+        // Lỗi mạng -> fallback sang cache SecureStore nếu có vé ký số hợp lệ
+        const cached = await ticketCache.get(bookingCode);
+        if (!mounted) return;
+        if (cached) {
+          setTicket(cached);
+          setIsOfflineCache(true);
+          return;
+        }
+        setTicket(null);
+        setErrorMsg(
+          extractApiErrorMessage(
+            err,
+            "Không thể tải vé điện tử QR. Vui lòng kiểm tra kết nối mạng."
+          )
+        );
+      } finally {
+        if (mounted) {
+          setIsLoading(false);
+        }
       }
     };
 
-    resolveBooking().finally(() => {
-      if (mounted) setIsLoading(false);
-    });
+    void loadTicket();
 
     return () => {
       mounted = false;
     };
-  }, [bookingCode, initialBooking]);
+  }, [bookingCode, attempt]);
 
   const handleCopyCode = async () => {
-    await Clipboard.setStringAsync(bookingCode);
+    await Clipboard.setStringAsync(ticket?.bookingCode ?? bookingCode);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
@@ -89,12 +107,12 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
     return (
       <View style={styles.centerBox}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>Đang tải vé điện tử...</Text>
+        <Text style={styles.loadingText}>Đang tải vé điện tử ký số...</Text>
       </View>
     );
   }
 
-  if (!booking) {
+  if (!ticket) {
     return (
       <View style={styles.centerBox}>
         <Ionicons
@@ -102,22 +120,32 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
           size={56}
           color={theme.colors.mutedForeground}
         />
-        <Text style={styles.emptyTitle}>Không tìm thấy vé #{bookingCode}</Text>
+        <Text style={styles.emptyTitle}>Không thể hiển thị vé #{bookingCode}</Text>
         <Text style={styles.emptySub}>
-          Vui lòng kiểm tra kết nối mạng và mở lại từ Lịch sử đặt phòng.
+          {errorMsg ||
+            "Vui lòng kiểm tra kết nối mạng và mở lại từ Lịch sử đặt phòng."}
         </Text>
+        <TouchableOpacity style={styles.backBtn} onPress={handleRetry}>
+          <Text style={styles.backBtnText}>Thử lại</Text>
+        </TouchableOpacity>
         <TouchableOpacity
-          style={styles.backBtn}
+          style={styles.secondaryBtn}
           onPress={() => navigation.goBack()}
         >
-          <Text style={styles.backBtnText}>Quay lại</Text>
+          <Text style={styles.secondaryBtnText}>Quay lại</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  const isConfirmed = booking.status === BookingStatus.CONFIRMED;
-  const qrValue = buildTicketQrPayload(booking);
+  const isCheckedIn = ticket.status === BookingStatus.CHECKED_IN;
+  const isHourly = ticket.bookingType === "HOURLY";
+  const checkInText = isHourly
+    ? ticket.startTime ?? ticket.startDate ?? ""
+    : `14:00 • ${formatDateDisplay(ticket.startDate ?? "")}`;
+  const checkOutText = isHourly
+    ? ticket.endTime ?? ticket.endDate ?? ""
+    : `12:00 • ${formatDateDisplay(ticket.endDate ?? "")}`;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -132,9 +160,9 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
             style={[
               styles.statusBadge,
               {
-                backgroundColor: isConfirmed
-                  ? `${theme.colors.success}20`
-                  : `${theme.colors.warning}20`,
+                backgroundColor: isCheckedIn
+                  ? `${theme.colors.primary}20`
+                  : `${theme.colors.success}20`,
               },
             ]}
           >
@@ -142,36 +170,35 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
               style={[
                 styles.statusText,
                 {
-                  color: isConfirmed
-                    ? theme.colors.success
-                    : theme.colors.warning,
+                  color: isCheckedIn
+                    ? theme.colors.primary
+                    : theme.colors.success,
                 },
               ]}
             >
-              {isConfirmed ? "Đã xác nhận" : "Chưa xác nhận"}
+              {isCheckedIn ? "Đã nhận phòng" : "Đã xác nhận"}
             </Text>
           </View>
         </View>
 
-        <Text style={styles.locationName}>{booking.location.name}</Text>
-        {booking.location.address ? (
-          <Text style={styles.locationAddress}>{booking.location.address}</Text>
+        <Text style={styles.locationName}>{ticket.location.name}</Text>
+        {ticket.location.address ? (
+          <Text style={styles.locationAddress}>{ticket.location.address}</Text>
         ) : null}
 
-        {/* Divider dashed */}
         <View style={styles.divider} />
 
-        {/* QR Code */}
+        {/* Signed QR Code */}
         <View style={styles.qrSection}>
           <View style={styles.qrBox}>
-            <QRCode value={qrValue} size={210} />
+            <QRCode value={ticket.qrTicketToken} size={210} />
           </View>
           <Text style={styles.qrHint}>
             Xuất trình mã QR này cho chủ nhà / lễ tân khi làm thủ tục nhận phòng
           </Text>
 
           <TouchableOpacity style={styles.codePill} onPress={handleCopyCode}>
-            <Text style={styles.codeText}>#{booking.bookingCode}</Text>
+            <Text style={styles.codeText}>#{ticket.bookingCode}</Text>
             <Ionicons
               name={copied ? "checkmark-circle" : "copy-outline"}
               size={18}
@@ -184,18 +211,13 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
 
         {/* Details */}
         <View style={styles.infoGrid}>
-          <InfoRow
-            label="Nhận phòng"
-            value={`14:00 • ${formatDateDisplay(booking.startDate)}`}
-          />
-          <InfoRow
-            label="Trả phòng"
-            value={`12:00 • ${formatDateDisplay(booking.endDate)}`}
-          />
-          <InfoRow label="Số phòng" value={`${booking.roomNumber} phòng`} />
+          <InfoRow label="Khách đặt phòng" value={ticket.guest.fullName} />
+          <InfoRow label="Nhận phòng" value={checkInText} />
+          <InfoRow label="Trả phòng" value={checkOutText} />
+          <InfoRow label="Số phòng" value={`${ticket.roomNumber} phòng`} />
           <InfoRow
             label="Tổng thanh toán"
-            value={formatVnd(booking.totalAmount)}
+            value={formatVnd(ticket.totalAmount)}
             highlight
           />
         </View>
@@ -273,6 +295,15 @@ const styles = StyleSheet.create({
     color: theme.colors.surface,
     fontWeight: "700",
   },
+  secondaryBtn: {
+    paddingHorizontal: theme.spacing.xl,
+    paddingVertical: theme.spacing.sm,
+  },
+  secondaryBtnText: {
+    ...theme.typography.body,
+    color: theme.colors.primary,
+    fontWeight: "600",
+  },
   ticketCard: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.xl,
@@ -310,7 +341,7 @@ const styles = StyleSheet.create({
     color: theme.colors.foreground,
   },
   locationAddress: {
-    ...theme.typography.body,
+    ...theme.typography.caption,
     color: theme.colors.mutedForeground,
     marginTop: 4,
   },
@@ -326,7 +357,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.md,
   },
   qrBox: {
-    padding: theme.spacing.md,
+    padding: theme.spacing.lg,
     backgroundColor: "#FFFFFF",
     borderRadius: theme.radius.lg,
     borderWidth: 1,
@@ -336,21 +367,20 @@ const styles = StyleSheet.create({
     ...theme.typography.caption,
     color: theme.colors.mutedForeground,
     textAlign: "center",
-    paddingHorizontal: theme.spacing.md,
   },
   codePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: theme.spacing.xs,
-    backgroundColor: theme.colors.secondary,
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.background,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.sm,
     borderRadius: theme.radius.full,
   },
   codeText: {
-    ...theme.typography.bodyLarge,
+    ...theme.typography.h3,
     color: theme.colors.foreground,
-    fontWeight: "700",
+    letterSpacing: 0.5,
   },
   infoGrid: {
     gap: theme.spacing.sm,
@@ -361,28 +391,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   infoLabel: {
-    ...theme.typography.body,
+    ...theme.typography.caption,
     color: theme.colors.mutedForeground,
   },
   infoValue: {
     ...theme.typography.body,
     color: theme.colors.foreground,
     fontWeight: "600",
+    maxWidth: "62%",
+    textAlign: "right",
   },
   infoHighlight: {
     color: theme.colors.primary,
     fontWeight: "700",
   },
   offlineBadge: {
-    marginTop: theme.spacing.lg,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: theme.spacing.xs,
-    backgroundColor: theme.colors.background,
-    paddingVertical: theme.spacing.sm,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radius.md,
+    marginTop: theme.spacing.lg,
+    paddingTop: theme.spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
   },
   offlineText: {
     ...theme.typography.caption,
