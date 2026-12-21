@@ -44,6 +44,7 @@ const STATUS_TABS: Array<{ label: string; value?: BookingStatusType }> = [
   { label: "Mới tạo", value: BookingStatus.CREATED },
   { label: "Chờ thanh toán", value: BookingStatus.PENDING_PAYMENT },
   { label: "Đã xác nhận", value: BookingStatus.CONFIRMED },
+  { label: "Đã nhận phòng", value: BookingStatus.CHECKED_IN },
   { label: "Hoàn thành", value: BookingStatus.COMPLETED },
   { label: "Đã hủy", value: BookingStatus.CANCELLED },
 ];
@@ -56,6 +57,8 @@ const getStatusBadge = (status: BookingStatusType) => {
       return { label: "Chờ thanh toán", color: theme.colors.warning };
     case BookingStatus.CONFIRMED:
       return { label: "Đã xác nhận", color: theme.colors.success };
+    case BookingStatus.CHECKED_IN:
+      return { label: "Đã nhận phòng", color: theme.colors.primary };
     case BookingStatus.COMPLETED:
       return { label: "Hoàn thành", color: theme.colors.primary };
     case BookingStatus.CANCELLED:
@@ -358,26 +361,28 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                     </>
                   )}
 
+                  {(item.status === BookingStatus.CONFIRMED ||
+                    item.status === BookingStatus.CHECKED_IN) && (
+                    <TouchableOpacity
+                      style={styles.primaryAction}
+                      onPress={() =>
+                        navigation.navigate("BookingTicket", {
+                          bookingCode: item.bookingCode,
+                          booking: item,
+                        })
+                      }
+                    >
+                      <Text style={styles.primaryActionText}>Vé QR</Text>
+                    </TouchableOpacity>
+                  )}
+
                   {item.status === BookingStatus.CONFIRMED && (
-                    <>
-                      <TouchableOpacity
-                        style={styles.primaryAction}
-                        onPress={() =>
-                          navigation.navigate("BookingTicket", {
-                            bookingCode: item.bookingCode,
-                            booking: item,
-                          })
-                        }
-                      >
-                        <Text style={styles.primaryActionText}>Vé QR</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.dangerAction}
-                        onPress={() => setCancelTarget(item)}
-                      >
-                        <Text style={styles.dangerActionText}>Hủy đơn</Text>
-                      </TouchableOpacity>
-                    </>
+                    <TouchableOpacity
+                      style={styles.dangerAction}
+                      onPress={() => setCancelTarget(item)}
+                    >
+                      <Text style={styles.dangerActionText}>Hủy đơn</Text>
+                    </TouchableOpacity>
                   )}
 
                   {item.status === BookingStatus.COMPLETED && (

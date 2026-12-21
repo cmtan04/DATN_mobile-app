@@ -1,33 +1,20 @@
 import * as SecureStore from "expo-secure-store";
-import { UserBookingItem } from "@/shared/types";
+import { BookingStatus, BookingTicketResponse } from "@/shared/types";
 
-const TICKET_CACHE_PREFIX = "ticket_cache_";
-const TICKET_INDEX_KEY = "ticket_cache_index";
+const TICKET_CACHE_PREFIX = "ticket_cache_v2_";
+const TICKET_INDEX_KEY = "ticket_cache_v2_index";
 const MAX_CACHED_TICKETS = 20;
 
-export interface CheckInQrPayload {
-  type: "HOMESTAY_CHECKIN";
-  bookingCode: string;
-  locationId: number;
-  locationName: string;
-  startDate: string;
-  endDate: string;
-  roomNumber: number;
-}
-
-/** Tạo chuỗi JSON chuẩn cho mã QR vé điện tử check-in */
-export const buildTicketQrPayload = (booking: UserBookingItem): string => {
-  const payload: CheckInQrPayload = {
-    type: "HOMESTAY_CHECKIN",
-    bookingCode: booking.bookingCode,
-    locationId: booking.location.id,
-    locationName: booking.location.name,
-    startDate: booking.startDate,
-    endDate: booking.endDate,
-    roomNumber: booking.roomNumber,
-  };
-  return JSON.stringify(payload);
-};
+export const isEligibleSignedTicket = (
+  ticket: BookingTicketResponse | null | undefined
+): ticket is BookingTicketResponse =>
+  Boolean(
+    ticket &&
+      typeof ticket.qrTicketToken === "string" &&
+      ticket.qrTicketToken.startsWith("STH1.") &&
+      (ticket.status === BookingStatus.CONFIRMED ||
+        ticket.status === BookingStatus.CHECKED_IN)
+  );
 
 /** Tính số giây còn lại từ timestamp expiredAt (hỗ trợ cả giây và mili-giây) */
 export const computeRemainingSeconds = (
@@ -43,19 +30,21 @@ export const computeRemainingSeconds = (
 };
 
 export const ticketCache = {
-  async save(booking: UserBookingItem): Promise<void> {
+  async save(ticket: BookingTicketResponse): Promise<void> {
+    if (!isEligibleSignedTicket(ticket)) {
+      return;
+    }
     try {
-      const key = `${TICKET_CACHE_PREFIX}${booking.bookingCode}`;
-      await SecureStore.setItemAsync(key, JSON.stringify(booking));
+      const key = `${TICKET_CACHE_PREFIX}${ticket.bookingCode}`;
+      await SecureStore.setItemAsync(key, JSON.stringify(ticket));
 
       const rawIndex = await SecureStore.getItemAsync(TICKET_INDEX_KEY);
       const index: string[] = rawIndex ? JSON.parse(rawIndex) : [];
       const nextIndex = [
-        booking.bookingCode,
-        ...index.filter((c) => c !== booking.bookingCode),
+        ticket.bookingCode,
+        ...index.filter((c) => c !== ticket.bookingCode),
       ];
 
-      // Giới hạn số lượng vé lưu offline để tránh vượt ngưỡng SecureStore
       const evicted = nextIndex.slice(MAX_CACHED_TICKETS);
       const kept = nextIndex.slice(0, MAX_CACHED_TICKETS);
       await Promise.all([
@@ -69,12 +58,14 @@ export const ticketCache = {
     }
   },
 
-  async get(bookingCode: string): Promise<UserBookingItem | null> {
+  async get(bookingCode: string): Promise<BookingTicketResponse | null> {
     try {
       const raw = await SecureStore.getItemAsync(
         `${TICKET_CACHE_PREFIX}${bookingCode}`
       );
-      return raw ? (JSON.parse(raw) as UserBookingItem) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as BookingTicketResponse;
+      return isEligibleSignedTicket(parsed) ? parsed : null;
     } catch {
       return null;
     }
