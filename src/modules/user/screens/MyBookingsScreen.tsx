@@ -33,6 +33,7 @@ import {
   formatVnd,
 } from "@/modules/booking/utils/bookingUtils";
 import { bookingService } from "@/modules/booking/services/bookingService";
+import { reviewService } from "@/modules/location/services/reviewService";
 import { paymentService } from "@/modules/payment/services/paymentService";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { useQueryClient } from "@tanstack/react-query";
@@ -87,6 +88,38 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
   const [accountNumber, setAccountNumber] = useState("");
   const [accountHolder, setAccountHolder] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<UserBookingItem | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+
+  const handleSubmitReview = async () => {
+    if (!reviewTarget) return;
+    const trimmed = reviewComment.trim();
+    if (!trimmed) {
+      Alert.alert("Thiếu nhận xét", "Vui lòng nhập nhận xét của bạn.");
+      return;
+    }
+    setIsSubmittingReview(true);
+    try {
+      await reviewService.createReview({
+        bookingId: reviewTarget.id,
+        rating: reviewRating,
+        comment: trimmed,
+      });
+      Alert.alert("Thành công", "Cảm ơn bạn đã gửi đánh giá!");
+      setReviewTarget(null);
+      setReviewRating(5);
+      setReviewComment("");
+    } catch (err) {
+      Alert.alert(
+        "Không thể gửi đánh giá",
+        extractApiErrorMessage(err, "Vui lòng thử lại sau.")
+      );
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
 
   const { data, isLoading, isRefetching, refetch } = useMyBookings({
     page,
@@ -386,16 +419,28 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                   )}
 
                   {item.status === BookingStatus.COMPLETED && (
-                    <TouchableOpacity
-                      style={styles.outlineAction}
-                      onPress={() =>
-                        navigation.navigate("LocationDetail", {
-                          locationId: item.location.id,
-                        })
-                      }
-                    >
-                      <Text style={styles.outlineActionText}>Đặt lại</Text>
-                    </TouchableOpacity>
+                    <>
+                      <TouchableOpacity
+                        style={styles.primaryAction}
+                        onPress={() => {
+                          setReviewTarget(item);
+                          setReviewRating(5);
+                          setReviewComment("");
+                        }}
+                      >
+                        <Text style={styles.primaryActionText}>Đánh giá</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.outlineAction}
+                        onPress={() =>
+                          navigation.navigate("LocationDetail", {
+                            locationId: item.location.id,
+                          })
+                        }
+                      >
+                        <Text style={styles.outlineActionText}>Đặt lại</Text>
+                      </TouchableOpacity>
+                    </>
                   )}
                 </View>
               </View>
@@ -595,6 +640,53 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
               ) : (
                 <Text style={styles.confirmCancelText}>Xác nhận hủy phòng</Text>
               )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={Boolean(reviewTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReviewTarget(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Đánh giá địa điểm</Text>
+              <TouchableOpacity onPress={() => setReviewTarget(null)}>
+                <Ionicons name="close" size={22} color={theme.colors.foreground} />
+              </TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <TouchableOpacity key={star} onPress={() => setReviewRating(star)}>
+                  <Ionicons
+                    name={star <= reviewRating ? "star" : "star-outline"}
+                    size={28}
+                    color={theme.colors.warning}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={[styles.modalInput, { minHeight: 84, textAlignVertical: "top" }]}
+              multiline
+              maxLength={2000}
+              placeholder="Chia sẻ trải nghiệm của bạn..."
+              placeholderTextColor={theme.colors.mutedForeground}
+              value={reviewComment}
+              onChangeText={setReviewComment}
+            />
+            <TouchableOpacity
+              style={styles.primaryAction}
+              disabled={isSubmittingReview}
+              onPress={() => void handleSubmitReview()}
+            >
+              <Text style={styles.primaryActionText}>
+                {isSubmittingReview ? "Đang gửi..." : "Gửi đánh giá"}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>

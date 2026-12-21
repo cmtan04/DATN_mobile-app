@@ -1,7 +1,7 @@
 # Use-Case-by-Use-Case Audit — Mobile App (`mobile-app`)
 
 - **Repository**: `CODE/mobile-app`
-- **Audit Date**: `2026-12-21` (UC-05.1 Completed; branch `005-uc05-mobile-qr-ticket`)
+- **Audit Date**: `2026-12-21` (UC-06 Completed — 100% Mobile UCs PASS; branch `006-uc06-mobile-reviews`)
 - **Reference Specs**:
   - `Báo cáo/Tuần 4/Tuan_04_Phan_tich_yeu_cau_SRS.md` (§4, `UC-01.1`–`UC-10.4`)
   - `Báo cáo/Tuần 5/Tuan_05_Thiet_ke_he_thong.md` (§2.1, §3.3, §3.4, §5.2, §6.2)
@@ -11,10 +11,10 @@
 
 | Status | Count | Use Cases |
 | :--- | :---: | :--- |
-| **`PASS`** | **21** | `UC-01.1`–`UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`–`UC-03.5`, `UC-04.1`–`UC-04.5`, `UC-05.1` |
+| **`PASS`** | **24** | `UC-01.1`–`UC-01.7`, `UC-02.1`, `UC-02.2`, `UC-02.4`, `UC-03.1`–`UC-03.5`, `UC-04.1`–`UC-04.5`, `UC-05.1`, `UC-06.1`–`UC-06.3` |
 | **`PARTIAL`** | **0** | — |
 | **`MISMATCH`** | **0** | — |
-| **`MISSING`** | **3** | `UC-06.1`, `UC-06.2`, `UC-06.3` |
+| **`MISSING`** | **0** | — |
 | **`N/A`** | **22** | `UC-02.3`, `UC-05.2`, `UC-05.3`, `UC-06.4`, `UC-07.1`–`UC-07.7`, `UC-08.1`–`UC-08.3`, `UC-09.1`–`UC-09.4`, `UC-10.1`–`UC-10.4` |
 | **Total** | **46** | `UC-01.1` – `UC-10.4` (24 Mobile-applicable) |
 
@@ -167,22 +167,20 @@
 ## UC-06: Đánh giá và phản hồi
 
 ### `UC-06.1`: Viết đánh giá & chấm điểm sao
-- **Status**: `[MISSING]`
-- **Main Flow**: No `"Viết đánh giá"` action, 1–5 star form, or `POST /location-reviews` call exists.
-- **Alt/Exception Flows**: `2a`, `3a` — **MISSING**.
-- **Gap Ref**: `MOB-09`
+- **Status**: `[PASS]`
+- **Main Flow**: Added `"Đánh giá"` button + Review Modal on `COMPLETED` bookings in `MyBookingsScreen` (1–5 stars + required comment calling `POST /location-reviews`).
+- **Verification (`2026-12-21`)**: `npm run typecheck` (`0`), `npm test` (`34/34` / `111/111`), offline E2E (`6/6` / `14/14`), live E2E `e2e/uc06-live-fullstack.e2e.test.tsx` (`1/1`, `131 ms`).
+- **Gap Ref**: Resolved (`MOB-09`).
 
 ### `UC-06.2`: Xem danh sách đánh giá
-- **Status**: `[MISSING]`
-- **Main Flow**: No `GET /location-reviews/location/:locationId` call or reviews/owner-reply UI on `LocationDetailScreen`.
-- **Alt/Exception Flows**: `3a` — **MISSING**.
-- **Gap Ref**: `MOB-08`
+- **Status**: `[PASS]`
+- **Main Flow**: `LocationReviewsSection` mounted on `LocationDetailScreen` fetches `GET /location-reviews/location/:id` with star filter (`1`–`5`), displays `averageRating`, `ratingBreakdown`, `ownerReply` & `repliedAt`.
+- **Gap Ref**: Resolved (`MOB-08`).
 
 ### `UC-06.3`: Báo cáo đánh giá vi phạm
-- **Status**: `[MISSING]`
-- **Main Flow**: No report action or `POST /location-reviews/:id/report` call exists.
-- **Alt/Exception Flows**: `1a`, `3a` — **MISSING**.
-- **Gap Ref**: `MOB-10`
+- **Status**: `[PASS]`
+- **Main Flow**: Auth-guarded `"Báo cáo đánh giá"` button & reason Modal calling `POST /location-reviews/:id/report`, surfacing `409` duplicate error cleanly.
+- **Gap Ref**: Resolved (`MOB-10`).
 
 ### `UC-06.4`: Phản hồi đánh giá
 - **Status**: `[N/A]` (Web CMS Owner only)

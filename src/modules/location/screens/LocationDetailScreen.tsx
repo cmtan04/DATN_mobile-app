@@ -31,6 +31,7 @@ import {
   BookingPrefillParams,
 } from "../components/AvailabilityCheckerCard";
 import { LocationCard } from "../components/LocationCard";
+import { LocationReviewsSection } from "../components/LocationReviewsSection";
 
 type Props = NativeStackScreenProps<RootStackParamList, "LocationDetail">;
 
@@ -406,6 +407,12 @@ export const LocationDetailScreen: React.FC<Props> = ({
             </View>
           </View>
         )}
+
+        {/* 6b. Reviews (UC-06) */}
+        <LocationReviewsSection
+          locationId={location.id}
+          initialAverageRating={Number(location.averageRating ?? 0)}
+        />
 
         {/* 7. Related Locations */}
         {relatedList.length > 0 && (
