@@ -18,6 +18,7 @@ import { formatVnd } from "@/modules/booking/utils/bookingUtils";
 import { computeRemainingSeconds } from "@/modules/booking/utils/ticketUtils";
 import { usePaymentStream } from "../hooks/usePaymentStream";
 import { paymentService } from "../services/paymentService";
+import { isMockModeEnabled } from "@/shared/services/mock";
 
 type Props = NativeStackScreenProps<RootStackParamList, "PaymentQRCode">;
 
@@ -179,6 +180,29 @@ export const PaymentQRCodeScreen: React.FC<Props> = ({ route, navigation }) => {
           onCopy={() => handleCopy("desc", transferContent)}
         />
       </View>
+
+      {isMockModeEnabled() && (
+        <TouchableOpacity
+          style={{
+            backgroundColor: theme.colors.success,
+            paddingVertical: 14,
+            borderRadius: theme.radius.md,
+            alignItems: "center",
+          }}
+          onPress={() =>
+            navigation.replace("PaymentResult", {
+              status: "success",
+              bookingCode,
+              orderCode,
+              message: "Thanh toán giả lập (Mock Mode) thành công!",
+            })
+          }
+        >
+          <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 15 }}>
+            Giả lập thanh toán thành công (Mock)
+          </Text>
+        </TouchableOpacity>
+      )}
 
       <TouchableOpacity
         style={styles.cancelBtn}

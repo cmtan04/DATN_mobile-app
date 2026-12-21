@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import EventSource from "react-native-sse";
 import { BASE_URL } from "@/shared/api/axiosClient";
 import { secureStorage } from "@/shared/services/secureStore";
+import { isMockModeEnabled } from "@/shared/services/mock";
 import { PaymentStreamEvent } from "@/shared/types";
 
 interface UsePaymentStreamOptions {
@@ -19,7 +20,7 @@ export const usePaymentStream = ({
   onSuccessRef.current = onSuccess;
 
   useEffect(() => {
-    if (!enabled || !paymentId) return;
+    if (!enabled || !paymentId || isMockModeEnabled()) return;
 
     let es: EventSource | null = null;
     let cancelled = false;
