@@ -14,22 +14,30 @@ import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
-import { formatVnd } from "@/modules/booking/utils/bookingUtils";
-import { computeRemainingSeconds } from "@/modules/booking/utils/ticketUtils";
+import {
+  computeHoldRemainingSeconds,
+  formatVnd,
+} from "@/modules/booking/utils/bookingUtils";
+import { bookingService } from "@/modules/booking/services/bookingService";
+import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { usePaymentStream } from "../hooks/usePaymentStream";
 import { paymentService } from "../services/paymentService";
 import { isMockModeEnabled } from "@/shared/services/mock";
 
 type Props = NativeStackScreenProps<RootStackParamList, "PaymentQRCode">;
 
-const PAYMENT_TIMEOUT_SECONDS = 15 * 60;
+const PAYMENT_TIMEOUT_SECONDS = 10 * 60;
 
 export const PaymentQRCodeScreen: React.FC<Props> = ({ route, navigation }) => {
   const {
+    paymentId,
     qrCode,
     orderCode,
     bookingCode,
     amount,
+    depositAmount,
+    totalAmount,
+    holdExpiresAt,
     accountName,
     accountNumber,
     bankName,
@@ -37,43 +45,85 @@ export const PaymentQRCodeScreen: React.FC<Props> = ({ route, navigation }) => {
     expiredAt,
   } = route.params;
 
+  const settledRef = React.useRef(false);
+  const payableAmount = depositAmount ?? amount;
+
   const [secondsLeft, setSecondsLeft] = useState(() =>
-    computeRemainingSeconds(expiredAt, PAYMENT_TIMEOUT_SECONDS)
+    computeHoldRemainingSeconds(holdExpiresAt, expiredAt, PAYMENT_TIMEOUT_SECONDS)
   );
   const [isCancelling, setIsCancelling] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
-  usePaymentStream({
-    paymentId: orderCode,
-    enabled: secondsLeft > 0,
-    onSuccess: () => {
+  const settle = React.useCallback(
+    (status: "success" | "failed" | "cancelled" | "expired", msg: string) => {
+      if (settledRef.current) return;
+      settledRef.current = true;
       navigation.replace("PaymentResult", {
-        status: "success",
+        status,
         bookingCode,
         orderCode,
-        message: "Thanh toán thành công! Đơn đặt phòng của bạn đã được xác nhận.",
+        message: msg,
       });
+    },
+    [bookingCode, navigation, orderCode]
+  );
+
+  usePaymentStream({
+    paymentId: paymentId ?? orderCode,
+    enabled: secondsLeft > 0,
+    onSuccess: () => {
+      settle(
+        "success",
+        "Thanh toán thành công! Đơn đặt phòng của bạn đã được xác nhận."
+      );
+    },
+    onTerminal: (status) => {
+      const messages = {
+        failed: "Thanh toán thất bại. Vui lòng đặt lại.",
+        cancelled: "Đơn đặt phòng đã bị hủy.",
+        expired: "Phiên thanh toán đã hết hạn (10 phút).",
+      };
+      settle(status, messages[status]);
     },
   });
 
+  // Fallback polling every 5 seconds while payment is active
   useEffect(() => {
+    if (secondsLeft <= 0 || isMockModeEnabled()) return;
+    const poll = setInterval(() => {
+      if (settledRef.current) return;
+      bookingService
+        .getMyBookings({ search: bookingCode, page: 1, limit: 10 })
+        .then((res) => {
+          const item = res.data.find((b) => b.bookingCode === bookingCode);
+          if (!item || settledRef.current) return;
+          if (item.status === 2 || item.paymentStatus === 1) {
+            settle("success", "Thanh toán thành công! Đơn đặt phòng của bạn đã được xác nhận.");
+          } else if (item.paymentStatus === 2) {
+            settle("failed", "Thanh toán thất bại. Vui lòng đặt lại.");
+          } else if (item.paymentStatus === 4) {
+            settle("expired", "Phiên thanh toán đã hết hạn (10 phút).");
+          } else if (item.status === 3 || item.paymentStatus === 3) {
+            settle("cancelled", "Đơn đặt phòng đã bị hủy.");
+          }
+        })
+        .catch(() => {
+          // Ignore transient poll errors
+        });
+    }, 5000);
+    return () => clearInterval(poll);
+  }, [bookingCode, secondsLeft, settle]);
+
+  useEffect(() => {
+    if (secondsLeft <= 0) {
+      settle("expired", "Phiên thanh toán đã hết hạn (10 phút).");
+      return;
+    }
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          navigation.replace("PaymentResult", {
-            status: "expired",
-            bookingCode,
-            orderCode,
-            message: "Phiên thanh toán đã hết hạn (15 phút).",
-          });
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(timer);
-  }, [bookingCode, orderCode, navigation]);
+  }, [secondsLeft, settle]);
 
   const handleCopy = async (label: string, value: string) => {
     await Clipboard.setStringAsync(value);
@@ -97,14 +147,32 @@ export const PaymentQRCodeScreen: React.FC<Props> = ({ route, navigation }) => {
                 bookingCode,
                 reason: "Người dùng hủy trong lúc thanh toán",
               });
-              navigation.replace("PaymentResult", {
-                status: "cancelled",
-                bookingCode,
-                orderCode,
-                message: "Đơn đặt phòng đã được hủy.",
-              });
-            } catch {
-              Alert.alert("Lỗi", "Không thể hủy đơn lúc này. Vui lòng thử lại.");
+              settle("cancelled", "Đơn đặt phòng đã được hủy.");
+            } catch (err: unknown) {
+              const status = (err as { response?: { status?: number } })?.response?.status;
+              if (status === 502) {
+                try {
+                  const res = await bookingService.getMyBookings({
+                    search: bookingCode,
+                    page: 1,
+                    limit: 10,
+                  });
+                  const reloaded = res.data.find((b) => b.bookingCode === bookingCode);
+                  if (reloaded?.status === 3) {
+                    settle(
+                      "cancelled",
+                      "Đơn đã được hủy. Liên kết thanh toán đang được đóng lại."
+                    );
+                    return;
+                  }
+                } catch {
+                  // Fall through to error alert
+                }
+              }
+              Alert.alert(
+                "Lỗi",
+                extractApiErrorMessage(err, "Không thể hủy đơn lúc này. Vui lòng thử lại.")
+              );
             } finally {
               setIsCancelling(false);
             }
@@ -167,12 +235,15 @@ export const PaymentQRCodeScreen: React.FC<Props> = ({ route, navigation }) => {
           onCopy={() => handleCopy("stk", accountNumber)}
         />
         <InfoRow
-          label="Số tiền"
-          value={formatVnd(amount)}
+          label="Số tiền cọc (15%)"
+          value={formatVnd(payableAmount)}
           highlight
           copied={copiedField === "amount"}
-          onCopy={() => handleCopy("amount", String(amount))}
+          onCopy={() => handleCopy("amount", String(payableAmount))}
         />
+        {typeof totalAmount === "number" && totalAmount > 0 && (
+          <InfoRow label="Tổng giá trị đơn" value={formatVnd(totalAmount)} />
+        )}
         <InfoRow
           label="Nội dung CK"
           value={transferContent}

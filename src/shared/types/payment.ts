@@ -20,7 +20,10 @@ export interface CheckoutPaymentRequest {
 }
 
 export interface CheckoutPaymentResponse {
+  paymentId?: number;
   orderCode: number;
+  depositAmount?: number;
+  holdExpiresAt?: string | null;
   qrCode: string;
   bankName: string;
   accountName: string;
@@ -59,10 +62,14 @@ export interface PaymentStreamEvent {
 
 /** State truyền vào màn hình PaymentQRCodeScreen qua Navigation */
 export interface PaymentQRCodeState {
+  paymentId?: number;
   qrCode: string;
   orderCode: number;
   bookingCode: string;
   amount: number;
+  depositAmount?: number;
+  totalAmount?: number;
+  holdExpiresAt?: string | null;
   currency: string;
   locationId?: number | string;
   accountName: string;

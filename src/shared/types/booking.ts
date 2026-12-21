@@ -44,21 +44,32 @@ export interface GetAvailableRoomsResponse {
 
 export interface CreateBookingRequest {
   locationId: number;
-  startDate: string;
-  endDate: string;
+  bookingType?: BookingType;
+  startDate?: string;
+  endDate?: string;
+  startTime?: string;
+  endTime?: string;
   roomNumber: number;
-  totalAmount: number;
-  currency: string;
+  note?: string;
+  totalAmount?: number;
+  currency?: string;
 }
 
 export interface CreateBookingResponse {
+  id?: number;
   bookingCode: string;
+  bookingType?: BookingType;
   locationId: number;
-  startDate: string;
-  endDate: string;
+  startDate?: string;
+  endDate?: string;
+  startTime?: string | null;
+  endTime?: string | null;
   roomNumber: number;
+  note?: string | null;
   status: BookingStatusString | number;
   totalAmount: number;
+  depositAmount?: number;
+  holdExpiresAt?: string | null;
   currency: string;
 }
 
@@ -88,19 +99,29 @@ export interface LocationSummary {
 export interface UserBookingItem {
   id: number;
   bookingCode: string;
+  bookingType?: BookingType;
   startDate: string;
   endDate: string;
+  startTime?: string | null;
+  endTime?: string | null;
   roomNumber: number;
   note?: string;
   status: BookingStatusType;
   totalAmount: number;
   currency: string;
   createdAt: string;
+  holdExpiresAt?: string | null;
+  paymentStatus?: number | null;
+  depositAmount?: number | null;
+  paidAt?: string | null;
+  refundStatus?: string | null;
+  refundAmount?: number | null;
   location: LocationSummary;
 }
 
 export interface BookingSummaryDto {
   allCount: number;
+  pendingCount?: number;
   confirmedCount: number;
   completedCount: number;
   cancelledCount: number;
