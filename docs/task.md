@@ -35,3 +35,7 @@
   - Known: a guest's own waiting question can be missing after the 1-day access token expires, until another request refreshes it.
   - Known: an answered question or a review reply only opens the notification list, because the server does not send the place id.
   - To check on a phone: call button, Zalo link, keyboard over the forms, tapping a push notification.
+- [x] **Logout stops push notifications** (`2026-12-23`, branch `fix/logout-device-token`)
+  - `POST /auth/logout` now carries `deviceToken`; before, a signed-out phone kept receiving the old account's notifications.
+  - Verified: typecheck `0`, unit and mocked E2E `254/254`, live `uc01` `1/1` and `uc02` `1/1` (throwaway MySQL schemas), independent review `0` blockers.
+  - Known: signing out without the server (offline logout, or the app clearing a session it could not check at launch) does not unregister the phone.
