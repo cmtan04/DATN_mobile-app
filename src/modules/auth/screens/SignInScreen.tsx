@@ -124,6 +124,8 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
               <Text style={styles.errorBannerText}>{generalError}</Text>
               {showVerifyShortcut && (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  hitSlop={12}
                   onPress={() =>
                     navigation.navigate("OtpVerify", {
                       email: email.trim(),
@@ -174,6 +176,9 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
 
           <View style={styles.optionsRow}>
             <TouchableOpacity
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: rememberMe }}
+              hitSlop={{ top: 12, bottom: 12 }}
               style={styles.rememberRow}
               onPress={() => setRememberMe(!rememberMe)}
               activeOpacity={0.7}
@@ -191,6 +196,8 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
             </TouchableOpacity>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              hitSlop={12}
               onPress={() => navigation.navigate("ForgotPassword")}
               activeOpacity={0.7}
             >
@@ -209,6 +216,8 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.footer}>
           <Text style={styles.footerText}>Chưa có tài khoản?</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={12}
             onPress={() => navigation.navigate("SignUp")}
             activeOpacity={0.7}
           >
@@ -219,6 +228,8 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.ownerFooter}>
           <Text style={styles.footerText}>Bạn là đối tác?</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={12}
             onPress={() => navigation.navigate("OwnerRegister")}
             activeOpacity={0.7}
           >

@@ -160,6 +160,8 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <View style={styles.footer}>
           <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={12}
             style={styles.backButton}
             onPress={() => navigation.navigate("SignIn")}
             activeOpacity={0.7}

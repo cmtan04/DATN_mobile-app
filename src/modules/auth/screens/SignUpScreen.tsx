@@ -207,6 +207,9 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
           />
 
           <TouchableOpacity
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: termsAccepted }}
+            hitSlop={{ top: 8, bottom: 8 }}
             style={styles.termsRow}
             onPress={() => setTermsAccepted(!termsAccepted)}
             activeOpacity={0.7}
@@ -241,6 +244,8 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.footer}>
           <Text style={styles.footerText}>Đã có tài khoản?</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={12}
             onPress={() => navigation.navigate("SignIn")}
             activeOpacity={0.7}
           >
@@ -251,6 +256,8 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.ownerFooter}>
           <Text style={styles.footerText}>Bạn muốn kinh doanh homestay?</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={12}
             onPress={() => navigation.navigate("OwnerRegister")}
             activeOpacity={0.7}
           >
