@@ -205,9 +205,10 @@
 - **Status**: `[PARTIAL]`
 - **Spec Ref**: `UC-02.4`, Constitution IV & V
 - **Code Evidence**:
-  - `app.json:24-27` configures `expo-secure-store` and `expo-notifications` without `android.googleServicesFile`, iOS remote-notification capability, or `expo-location`/`expo-image-picker` permission strings.
+  - `app.json:24-27` configures `expo-secure-store` and `expo-notifications` without iOS remote-notification capability, or `expo-location`/`expo-image-picker` permission strings.
   - `index.ts:6` calls `LogBox.ignoreAllLogs()`; `src/shared/api/axiosClient.ts:4` hardcodes `BASE_URL = "https://datn-be-0shk.onrender.com"` instead of `process.env.EXPO_PUBLIC_API_URL`; `src/modules/location/types.ts` duplicates/diverges from `src/shared/types/location.ts`.
-- **Required Action**: Add required native permission/FCM config in `app.json` (with approval), read API URL from env, remove `ignoreAllLogs()`, and consolidate duplicated location types.
+- **Update `2026-12-23`**: `android.googleServicesFile` is set (branch `feat/android-push-build`).
+- **Required Action**: Add the remaining native permission config in `app.json` (with approval), read API URL from env, remove `ignoreAllLogs()`, and consolidate duplicated location types.
 
 ---
 
