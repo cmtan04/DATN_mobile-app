@@ -497,4 +497,26 @@ describe("MyBookingsScreen freshness and hours", () => {
     expect(screen.getByText("Nhận phòng: 22:00 23/12/2026")).toBeTruthy();
     expect(screen.getByText("Trả phòng: 02:00 24/12/2026")).toBeTruthy();
   });
+
+  it("offers the saved tickets instead of claiming there are no bookings when offline", async () => {
+    jest.spyOn(bookingService, "getMyBookings").mockRejectedValue(new Error("Network Error"));
+    jest.spyOn(ticketCache, "savedCodes").mockResolvedValue(["BK-7", "BK-BROKEN"]);
+    jest.spyOn(ticketCache, "get").mockImplementation(async (code) =>
+      code === "BK-7"
+        ? ({ bookingCode: "BK-7", location: { name: "Villa 7" } } as never)
+        : null
+    );
+    const { navigation } = renderScreen();
+
+    fireEvent.press(await screen.findByLabelText("Mở vé BK-7, Villa 7"));
+
+    expect(navigation.navigate).toHaveBeenCalledWith("BookingTicket", { bookingCode: "BK-7" });
+    expect(screen.queryByText("Chưa có đơn đặt phòng nào")).toBeNull();
+    expect(screen.queryByLabelText(/BK-BROKEN/)).toBeNull();
+
+    jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(listOf([makeBooking()]));
+    fireEvent.press(screen.getByText("Thử lại"));
+    expect(await screen.findByText("Villa 9")).toBeTruthy();
+    expect(screen.queryByLabelText("Mở vé BK-7, Villa 7")).toBeNull();
+  });
 });

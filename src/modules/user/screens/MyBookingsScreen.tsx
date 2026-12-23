@@ -21,6 +21,7 @@ import { theme } from "@/app/theme";
 import {
   BookingStatus,
   BookingStatusType,
+  BookingTicketResponse,
   UserBookingItem,
 } from "@/shared/types";
 import {
@@ -147,12 +148,27 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
     }
   };
 
-  const { data, isLoading, isRefetching, refetch } = useMyBookings({
+  const { data, isLoading, isError, isRefetching, refetch } = useMyBookings({
     page,
     limit: 20,
     status: selectedStatus,
     search: search.trim() || undefined,
   });
+
+  const [savedTickets, setSavedTickets] = useState<BookingTicketResponse[]>([]);
+  useEffect(() => {
+    if (!isError) return;
+    let active = true;
+    void ticketCache
+      .savedCodes()
+      .then((codes) => Promise.all(codes.map(ticketCache.get)))
+      .then((tickets) => {
+        if (active) setSavedTickets(tickets.filter((t) => t !== null));
+      });
+    return () => {
+      active = false;
+    };
+  }, [isError]);
 
   const pageBookings = data?.data ?? [];
   const bookings = React.useMemo(() => {
@@ -508,7 +524,41 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
               </TouchableOpacity>
             ) : null
           }
-          ListEmptyComponent={
+          ListEmptyComponent={isError ? (
+            <View style={styles.centerBox}>
+              <Ionicons
+                name="cloud-offline-outline"
+                size={56}
+                color={theme.colors.mutedForeground}
+              />
+              <Text style={styles.emptyText}>Không tải được danh sách đơn</Text>
+              <TouchableOpacity
+                style={[styles.outlineAction, { marginTop: theme.spacing.md }]}
+                accessibilityRole="button"
+                onPress={() => refetch()}
+              >
+                <Text style={styles.outlineActionText}>Thử lại</Text>
+              </TouchableOpacity>
+              {savedTickets.length > 0 && (
+                <Text style={styles.emptyText}>Vé đã lưu trên máy</Text>
+              )}
+              {savedTickets.map(({ bookingCode, location }) => (
+                <TouchableOpacity
+                  key={bookingCode}
+                  style={[styles.primaryAction, { marginTop: theme.spacing.md }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Mở vé ${bookingCode}, ${location.name}`}
+                  onPress={() =>
+                    navigation.navigate("BookingTicket", { bookingCode })
+                  }
+                >
+                  <Text style={styles.primaryActionText}>
+                    #{bookingCode} • {location.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
             <View style={styles.centerBox}>
               <Ionicons
                 name="calendar-outline"
@@ -525,7 +575,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
                 <Text style={styles.primaryActionText}>Khám phá ngay</Text>
               </TouchableOpacity>
             </View>
-          }
+          )}
         />
       )}
 
