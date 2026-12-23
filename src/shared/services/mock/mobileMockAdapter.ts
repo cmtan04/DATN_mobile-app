@@ -126,6 +126,11 @@ export const mobileMockAdapter: AxiosAdapter = async (config) => {
       unreadCount: notifications.filter((n) => !n.isRead).length,
     });
   }
+  if (method === "patch" && path === "/notifications/read-all") {
+    const updated = notifications.filter((n) => !n.isRead).length;
+    notifications = notifications.map((n) => ({ ...n, isRead: true }));
+    return ok(config, { updated });
+  }
   const readNotif = path.match(/^\/notifications\/(\d+)\/read$/);
   if (method === "patch" && readNotif) {
     const id = Number(readNotif[1]);

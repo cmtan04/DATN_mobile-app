@@ -376,6 +376,20 @@ describeLive("mobile-app UC-02 Live Full-Stack HTTP + MySQL E2E", () => {
     fireEvent.press(tree.getByText("Xem thông báo cũ hơn"));
     await waitFor(() => expect(shown()).toBe(130), { timeout: 15000 });
     expect(tree.queryByText("Xem thông báo cũ hơn")).toBeNull();
+
+    fireEvent.press(tree.getByRole("button", { name: "Đánh dấu tất cả là đã đọc" }));
+    await waitFor(
+      () =>
+        expect(
+          tree.queryAllByRole("button", { name: "Đánh dấu tất cả là đã đọc" }).length
+        ).toBe(0),
+      { timeout: 15000 }
+    );
+    const saved = await axiosClient.get("/notifications/me", {
+      headers,
+      params: { includeUnreadCount: true },
+    });
+    expect(saved.data.unreadCount).toBe(0);
     tree.unmount();
   });
 

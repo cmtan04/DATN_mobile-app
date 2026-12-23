@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   FlatList,
   RefreshControl,
@@ -21,6 +22,7 @@ import {
   resolveNotificationNavigationTarget,
 } from "@/shared/utils/notificationNavigation";
 import {
+  useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
 } from "../hooks/useUserQueries";
@@ -43,6 +45,10 @@ export const NotificationsScreen: React.FC = () => {
   } = useNotifications();
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const markRead = useMarkNotificationRead();
+  const markAllRead = useMarkAllNotificationsRead();
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
+  /** The request in progress for this session, if any. */
+  const markAllRequest = useRef<object | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
   const pendingIdsRef = useRef<Set<number>>(new Set());
@@ -52,6 +58,8 @@ export const NotificationsScreen: React.FC = () => {
   useEffect(() => {
     pendingIdsRef.current.clear();
     setPendingIds(new Set());
+    markAllRequest.current = null;
+    setIsMarkingAll(false);
     setErrorBanner(null);
   }, [isAuthenticated, userId]);
 
@@ -75,6 +83,29 @@ export const NotificationsScreen: React.FC = () => {
     setIsLoadingOlder(false);
     if (!loaded) {
       setErrorBanner("Không thể tải thông báo cũ hơn. Vui lòng thử lại.");
+    }
+  };
+
+  const handleMarkAll = async () => {
+    if (markAllRequest.current) return;
+    const request = {};
+    markAllRequest.current = request;
+    setIsMarkingAll(true);
+    setErrorBanner(null);
+    try {
+      if (await markAllRead.mutateAsync()) {
+        AccessibilityInfo.announceForAccessibility("Đã đánh dấu tất cả là đã đọc");
+      }
+    } catch {
+      if (markAllRequest.current === request) {
+        setErrorBanner("Không thể đánh dấu tất cả là đã đọc. Vui lòng thử lại.");
+      }
+    } finally {
+      // A new session may have its own request by now.
+      if (markAllRequest.current === request) {
+        markAllRequest.current = null;
+        setIsMarkingAll(false);
+      }
     }
   };
 
@@ -181,6 +212,24 @@ export const NotificationsScreen: React.FC = () => {
             <Ionicons name="close" size={18} color={theme.colors.danger} />
           </TouchableOpacity>
         </View>
+      )}
+      {(data?.unreadCount ?? 0) > 0 && (
+        <TouchableOpacity
+          style={[styles.markAllButton, isMarkingAll && styles.cardPending]}
+          accessibilityRole="button"
+          accessibilityLabel="Đánh dấu tất cả là đã đọc"
+          accessibilityState={{ busy: isMarkingAll, disabled: isMarkingAll }}
+          onPress={() => {
+            void handleMarkAll();
+          }}
+        >
+          {isMarkingAll ? (
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+          ) : (
+            <Ionicons name="checkmark-done" size={18} color={theme.colors.primary} />
+          )}
+          <Text style={styles.olderButtonText}>Đánh dấu tất cả là đã đọc</Text>
+        </TouchableOpacity>
       )}
       <FlatList
         testID="notifications-list"
@@ -323,6 +372,14 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 14,
+  },
+  markAllButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: theme.spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: theme.spacing.lg,
   },
   olderButton: {
     alignItems: "center",

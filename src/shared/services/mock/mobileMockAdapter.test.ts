@@ -16,6 +16,14 @@ describe("mobileMockAdapter", () => {
     resetMobileMockData();
   });
 
+  it("marks every notification as read", async () => {
+    const { unreadCount } = (await callMock("get", "/notifications/me")).data;
+    expect(unreadCount).toBeGreaterThan(0);
+    const { data } = await callMock("patch", "/notifications/read-all");
+    expect(data).toEqual({ updated: unreadCount });
+    expect((await callMock("get", "/notifications/me")).data.unreadCount).toBe(0);
+  });
+
   it("returns locations, toggles favourite, creates booking, and submits review", async () => {
     const locs = await callMock("get", "/locations");
     expect(locs.status).toBe(200);

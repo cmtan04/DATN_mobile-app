@@ -54,6 +54,13 @@ export const userService = {
     return response.data;
   },
 
+  markAllNotificationsRead: async (): Promise<{ updated: number }> => {
+    const response = await axiosClient.patch<{ updated: number }>(
+      "/notifications/read-all"
+    );
+    return response.data;
+  },
+
   uploadAvatarToCloudinary: async (
     uri: string,
     mimeType?: string | null,

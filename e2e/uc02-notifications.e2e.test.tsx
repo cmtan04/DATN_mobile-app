@@ -197,9 +197,16 @@ describe("UC-02 Mobile Notifications Mocked E2E", () => {
       throw new Error(`Unexpected GET ${url}`);
     });
 
+    let markAllFails = false;
     const patchSpy = jest
       .spyOn(axiosClient, "patch")
       .mockImplementation(async (url) => {
+        if (url === "/notifications/read-all") {
+          if (markAllFails) throw { response: { status: 404, data: { message: "Cannot PATCH" } } };
+          const updated = userAItems.filter((item) => !item.isRead).length;
+          userAItems = userAItems.map((item) => ({ ...item, isRead: true }));
+          return { data: { updated } } as never;
+        }
         if (url === "/notifications/102/read") {
           userAItems = userAItems.map((item) =>
             item.id === 102 ? { ...item, isRead: true } : item
@@ -287,6 +294,23 @@ describe("UC-02 Mobile Notifications Mocked E2E", () => {
       expect(tree.getByText("Không có quyền thao tác thông báo này")).toBeTruthy()
     );
     await waitFor(() => expect(tree.queryByText("Hủy đơn cũ")).toBeNull());
+
+    // Mark all: an error keeps the badge, a second try clears it on Home too.
+    const markAll = () => tree.queryByRole("button", { name: "Đánh dấu tất cả là đã đọc" });
+    await act(async () => {
+      userAItems = userAItems.map((item) => ({ ...item, isRead: false }));
+      await qc.invalidateQueries();
+    });
+    await waitFor(() => expect(markAll()).toBeTruthy());
+    markAllFails = true;
+    fireEvent.press(markAll()!);
+    await waitFor(() =>
+      expect(tree.getByText("Không thể đánh dấu tất cả là đã đọc. Vui lòng thử lại.")).toBeTruthy()
+    );
+    markAllFails = false;
+    fireEvent.press(markAll()!);
+    await waitFor(() => expect(Boolean(markAll())).toBe(false));
+    expect(tree.queryByTestId("home-notification-badge")).toBeNull();
 
     // 5. Logout clears local tokens & React Query cache; login User B shows only User B data
     await act(async () => {
