@@ -15,6 +15,10 @@ import {
 } from "../types";
 
 const REVERSE_CACHE_MAX_SIZE = 100;
+/** The most the server sends at once. */
+const NEARBY_PAGE_SIZE = 100;
+// ponytail: 500 markers at most, so the map stays smooth; cluster them to show more.
+const MAX_NEARBY_PAGES = 5;
 const reverseCache = new Map<string, StructuredAddress>();
 
 const getReverseCacheKey = (lat: number, lng: number): string =>
@@ -98,11 +102,27 @@ export const mapService = {
   getNearbyLocations: async (
     params: LocationRadiusSearchParam
   ): Promise<GetLocationsResponse> => {
-    return locationCatalog.getLocations({
-      ...params,
-      page: params.page ?? 1,
-      limit: params.limit ?? 50,
-    });
+    const getPage = (page: number) =>
+      locationCatalog.getLocations({ ...params, page, limit: NEARBY_PAGE_SIZE });
+
+    const first = await getPage(1);
+    const pages = Math.min(
+      Math.ceil(first.meta.total / NEARBY_PAGE_SIZE),
+      MAX_NEARBY_PAGES
+    );
+    if (pages <= 1) return first;
+
+    // Some places are better than none, so a failed page is left out.
+    const rest = await Promise.allSettled(
+      Array.from({ length: pages - 1 }, (_, index) => getPage(index + 2))
+    );
+    // A place added in between moves others to the next page, so ids can repeat.
+    const byId = new Map(
+      [first, ...rest.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))]
+        .flatMap(({ data }) => data)
+        .map((item) => [item.id, item])
+    );
+    return { ...first, data: [...byId.values()] };
   },
 
   /**

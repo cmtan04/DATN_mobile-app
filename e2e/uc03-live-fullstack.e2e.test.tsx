@@ -296,6 +296,25 @@ const { TBLocationFavourite } = require("./dist/entities/location/location_favou
     isLocked: true,
   });
 
+  // A crowded area, far from the others: more places than one page holds.
+  const crowdedAddr = await ds.getRepository(TBLocationAddress).save({
+    fullAddress: "Cà Mau",
+    province: "Cà Mau",
+    district: "Cà Mau",
+    country: "Việt Nam",
+    lat: 9.177,
+    lng: 105.15,
+    normalFullAddress: "ca mau",
+  });
+  const { id: _id, createdAt: _c, updatedAt: _u, ...place } = saigonLoc;
+  await locRepo.save(
+    Array.from({ length: 120 }, (_, i) => ({
+      ...place,
+      name: "Crowded " + i,
+      locationAddressId: crowdedAddr.id,
+    }))
+  );
+
   await ds.getRepository(TBLocationMedia).save([
     { locationId: hanoiLoc.id, type: "IMAGE", url: "/uploads/hanoi.jpg", displayOrder: 0 },
     { locationId: hanoiLoc.id, type: "VIDEO", url: "/uploads/hanoi-tour.mp4", displayOrder: 1 },
@@ -486,6 +505,14 @@ describeLive("mobile-app UC-03 Live Full-Stack HTTP + MySQL E2E", () => {
       serviceIds: [wifiId, poolId],
     });
     expect(nearby.data.some((l) => l.id === hanoiId)).toBe(true);
+
+    const crowded = await mapService.getNearbyLocations({
+      lat: 9.177,
+      lng: 105.15,
+      radiusKm: 10,
+    });
+    expect(crowded.meta.total).toBe(120);
+    expect(new Set(crowded.data.map((l) => l.id)).size).toBe(120);
 
     // 4. Honest detail + 404 on unavailable location
     const detail = await locationService.getLocationDetail(hanoiId);
