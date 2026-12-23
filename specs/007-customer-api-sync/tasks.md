@@ -15,13 +15,13 @@ description: "Task list for customer API sync"
 
 ## Phase 1: Setup
 
-- [ ] T001 Ghi lại kết quả nền (typecheck, unit, E2E giả lập) và xác nhận `be-datn` build được bản có spec 015, theo specs/007-customer-api-sync/quickstart.md
+- [X] T001 Ghi lại kết quả nền (typecheck, unit, E2E giả lập) và xác nhận `be-datn` build được bản có spec 015, theo specs/007-customer-api-sync/quickstart.md
 
 ## Phase 2: Foundational
 
-- [ ] T002 [P] Thêm kiểu mới vào src/shared/types/booking.ts, src/shared/types/payment.ts, src/shared/types/location.ts và src/shared/types/auth.ts theo data-model.md: `Bank.bin`, `Bank.name`, `UserBookingItem.status`, `UserBookingItem.refundStatus`, `UserBookingItem.noShowState`, `BookingTicketResponse.owner`, `BookingTicketResponse.contactOpensAt`, `LocationType.isActive`
-- [ ] T003 [P] Viết test rồi viết `formatVnDateTime`, `formatVnTimeRange` trong src/shared/utils/vnTime.ts và src/shared/utils/vnTime.test.ts, gồm trường hợp qua nửa đêm và giá trị rỗng hoặc sai
-- [ ] T004 Viết test lưu vé bằng `ticketCache.save` rồi đăng xuất trong src/shared/services/secureStore.test.ts, sau đó xóa cả khóa cũ và khóa v2 trong src/shared/services/secureStore.ts (FR-013)
+- [X] T002 [P] Thêm kiểu mới vào src/shared/types/booking.ts, src/shared/types/payment.ts, src/shared/types/location.ts và src/shared/types/auth.ts theo data-model.md: `Bank.bin`, `Bank.name`, `UserBookingItem.status`, `UserBookingItem.refundStatus`, `UserBookingItem.noShowState`, `BookingTicketResponse.owner`, `BookingTicketResponse.contactOpensAt`, `LocationType.isActive`
+- [X] T003 [P] Viết test rồi viết `formatVnDateTime`, `formatVnTimeRange` trong src/shared/utils/vnTime.ts và src/shared/utils/vnTime.test.ts, gồm trường hợp qua nửa đêm và giá trị rỗng hoặc sai
+- [X] T004 Viết test lưu vé bằng `ticketCache.save` rồi đăng xuất trong src/shared/services/secureStore.test.ts, sau đó xóa cả khóa cũ và khóa v2 trong src/shared/services/secureStore.ts (FR-013)
 
 **Checkpoint**: Nền xong; các câu chuyện làm được độc lập.
 
@@ -33,18 +33,18 @@ description: "Task list for customer API sync"
 
 ### Tests for User Story 1
 
-- [ ] T005 [P] [US1] Test nhãn trạng thái, lọc ngân hàng không dấu, kiểm tra tài khoản, liên kết Zalo và thông điệp 429 trong src/modules/booking/utils/refundUtils.test.ts
-- [ ] T006 [P] [US1] Test form: chọn ngân hàng, lỗi tải và thử lại, thiếu thông tin, chặn gửi trùng, 404/409 gọi `onChanged` và đóng form, lỗi khác giữ form, không ghi số tài khoản ra console (FR-018) trong src/modules/booking/components/RefundAccountModal.test.tsx
-- [ ] T007 [P] [US1] Test hủy đơn gửi `bankBin` không gửi `bankName`, hiện lý do từ chối, Zalo và việc quản trị viên hủy; gửi từ trang 2 và từ chi tiết thì danh sách được làm mới (FR-017); hủy gặp 400 thì làm mới danh sách mà giữ form; thay chỗ tìm ô gõ tên ngân hàng cũ, trong src/modules/user/screens/MyBookingsScreen.test.tsx
+- [X] T005 [P] [US1] Test nhãn trạng thái, lọc ngân hàng không dấu, kiểm tra tài khoản, liên kết Zalo và thông điệp 429 trong src/modules/booking/utils/refundUtils.test.ts
+- [X] T006 [P] [US1] Test form: chọn ngân hàng, lỗi tải và thử lại, thiếu thông tin, chặn gửi trùng, 404/409 gọi `onChanged` và đóng form, lỗi khác giữ form, không ghi số tài khoản ra console (FR-018) trong src/modules/booking/components/RefundAccountModal.test.tsx
+- [X] T007 [P] [US1] Test hủy đơn gửi `bankBin` không gửi `bankName`, hiện lý do từ chối, Zalo và việc quản trị viên hủy; gửi từ trang 2 và từ chi tiết thì danh sách được làm mới (FR-017); hủy gặp 400 thì làm mới danh sách mà giữ form; thay chỗ tìm ô gõ tên ngân hàng cũ, trong src/modules/user/screens/MyBookingsScreen.test.tsx
 
 ### Implementation for User Story 1
 
-- [ ] T008 [US1] Viết src/modules/booking/utils/refundUtils.ts: nhãn theo data-model.md `UserBookingItem.refundStatus`; ràng buộc theo data-model.md `RefundAccount.bankBin`, data-model.md `RefundAccount.accountNumber`, data-model.md `RefundAccount.accountHolder`
-- [ ] T009 [US1] Thêm `getBanks`, `updateRefundAccount` vào src/modules/payment/services/paymentService.ts và `useBanks`, `useUpdateRefundAccount` vào src/modules/payment/hooks/usePaymentQueries.ts
-- [ ] T010 [US1] Viết src/modules/booking/components/RefundAccountFields.tsx: danh sách ngân hàng có tìm kiếm ngay trong form, số tài khoản, tên chủ tài khoản, nhãn trình đọc màn hình
-- [ ] T011 [US1] Viết src/modules/booking/components/RefundAccountModal.tsx, gọi `onChanged` khi thành công hoặc gặp 404, 409 theo research.md
-- [ ] T012 [US1] Viết src/modules/booking/components/BookingOutcomeNotice.tsx: trạng thái hoàn, quản trị viên hủy, và data-model.md `UserBookingItem.refundBankUpdateReason`, data-model.md `UserBookingItem.refundRejectReason`, data-model.md `UserBookingItem.supportZalo`, data-model.md `UserBookingItem.cancelReason`
-- [ ] T013 [US1] Nối vào src/modules/user/screens/MyBookingsScreen.tsx: form hủy cuộn được, nút cập nhật tài khoản ở thẻ và chi tiết, chặn gửi trùng; viết `refreshBookings` theo research.md và dùng cho mọi thao tác; đóng chi tiết trước khi mở form
+- [X] T008 [US1] Viết src/modules/booking/utils/refundUtils.ts: nhãn theo data-model.md `UserBookingItem.refundStatus`; ràng buộc theo data-model.md `RefundAccount.bankBin`, data-model.md `RefundAccount.accountNumber`, data-model.md `RefundAccount.accountHolder`
+- [X] T009 [US1] Thêm `getBanks`, `updateRefundAccount` vào src/modules/payment/services/paymentService.ts và `useBanks`, `useUpdateRefundAccount` vào src/modules/payment/hooks/usePaymentQueries.ts
+- [X] T010 [US1] Viết src/modules/booking/components/RefundAccountFields.tsx: danh sách ngân hàng có tìm kiếm ngay trong form, số tài khoản, tên chủ tài khoản, nhãn trình đọc màn hình
+- [X] T011 [US1] Viết src/modules/booking/components/RefundAccountModal.tsx, gọi `onChanged` khi thành công hoặc gặp 404, 409 theo research.md
+- [X] T012 [US1] Viết src/modules/booking/components/BookingOutcomeNotice.tsx: trạng thái hoàn, quản trị viên hủy, và data-model.md `UserBookingItem.refundBankUpdateReason`, data-model.md `UserBookingItem.refundRejectReason`, data-model.md `UserBookingItem.supportZalo`, data-model.md `UserBookingItem.cancelReason`
+- [X] T013 [US1] Nối vào src/modules/user/screens/MyBookingsScreen.tsx: form hủy cuộn được, nút cập nhật tài khoản ở thẻ và chi tiết, chặn gửi trùng; viết `refreshBookings` theo research.md và dùng cho mọi thao tác; đóng chi tiết trước khi mở form
 
 **Checkpoint**: US1 dùng được độc lập.
 
