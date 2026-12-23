@@ -49,3 +49,9 @@
   - `POST /auth/logout` now carries `deviceToken`; before, a signed-out phone kept receiving the old account's notifications.
   - Verified: typecheck `0`, unit and mocked E2E `254/254`, live `uc01` `1/1` and `uc02` `1/1` (throwaway MySQL schemas), independent review `0` blockers.
   - Known: signing out without the server (offline logout, or the app clearing a session it could not check at launch) does not unregister the phone.
+- [x] **Android development build and UI fixes** (`2026-12-23`, branch `feat/android-push-build`)
+  - Push needs a development build, not Expo Go. The build reads `google-services.json` at the repo root; it is git-ignored because this repository is public. Download it from the Firebase console (Android app `com.stayhub.mobile`), then run `npx eas-cli build --profile development --platform android`. Without the file the Android build fails.
+  - Forms stay above the keyboard; sheets and bottom bars stay clear of the gesture bar; guests sign in before booking; the home screen offers a retry when places fail to load.
+  - Icon buttons have labels and larger touch areas; disabled choices are readable; terms start unticked; made-up place counts are gone.
+  - Verified: typecheck `0`, unit and mocked E2E passed, screens checked on an Android emulator, independent review `0` blockers.
+  - Not run: the live E2E files changed here (`uc01`, `uc03`), and iOS.
