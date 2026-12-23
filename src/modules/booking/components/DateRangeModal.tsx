@@ -137,6 +137,9 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
 
           <View style={styles.monthNav}>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Tháng trước"
+              hitSlop={8}
               onPress={() =>
                 setViewMonth(
                   new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1)
@@ -150,6 +153,9 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
               Tháng {viewMonth.getMonth() + 1} / {viewMonth.getFullYear()}
             </Text>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Tháng sau"
+              hitSlop={8}
               onPress={() =>
                 setViewMonth(
                   new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1)
@@ -185,6 +191,12 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
 
               return (
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={formatDateDisplay(cell.dateStr)}
+                  accessibilityState={{
+                    disabled: isPast,
+                    selected: isStart || isEnd || isInRange,
+                  }}
                   key={cell.dateStr}
                   disabled={isPast}
                   onPress={() => handleSelectDay(cell.dateStr)}
@@ -298,7 +310,7 @@ const styles = StyleSheet.create({
   },
   dayCell: {
     width: "14.28%",
-    height: 40,
+    height: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.radius.sm,

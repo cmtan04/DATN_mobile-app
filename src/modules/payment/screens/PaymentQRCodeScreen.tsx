@@ -318,7 +318,13 @@ const InfoRow: React.FC<InfoRowProps> = ({
         {value}
       </Text>
       {onCopy && (
-        <TouchableOpacity onPress={onCopy} style={styles.copyBtn}>
+        <TouchableOpacity
+          onPress={onCopy}
+          style={styles.copyBtn}
+          accessibilityRole="button"
+          accessibilityLabel={copied ? "Đã sao chép" : `Sao chép ${label}`}
+          hitSlop={10}
+        >
           <Ionicons
             name={copied ? "checkmark" : "copy-outline"}
             size={16}
