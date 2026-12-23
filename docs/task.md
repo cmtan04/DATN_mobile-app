@@ -22,6 +22,10 @@
 - [x] **UC-04 (`UC-04.1`–`UC-04.5`)** (`[PASS]` — `npm run typecheck` `0`, `npm test` `32/32` suites / `107/107` tests, offline E2E `4/4` suites / `12/12` tests, live full-stack E2E `e2e/uc04-live-fullstack.e2e.test.tsx` `1/1` (`155 ms`); Independent Spec Review blockers fixed)
 - [x] **UC-05 (`UC-05.1`; `5.2`, `5.3` N/A)** -> `[PASS]` (`2026-12-21`; `npm run typecheck` `0`, `npm test` `33/33` / `110/110`, offline E2E `5/5` / `13/13`, live E2E `1/1` `185 ms`, Independent Spec Reviewer `APPROVED`)
 - [x] **UC-06 (`UC-06.1`–`UC-06.3`; `6.4` N/A)** -> `[PASS]` (`2026-12-21`; `npm run typecheck` `0`, `npm test` `34/34` / `111/111`, offline E2E `6/6` / `14/14`, live E2E `1/1` `131 ms`) — **100% of Mobile UCs complete!**
+- [x] **More than 100 notifications and map places** (`2026-12-23`, branch `fix/list-limits`)
+  - Notifications stopped at the newest 100; "Xem thông báo cũ hơn" now loads the next 100.
+  - The map stopped at 50 places; it now loads up to 500.
+  - Verified: typecheck `0`, unit and mocked E2E `260/260`, live `uc02` `2/2` with 130 notifications and `uc03` `1/1` with 120 places (throwaway MySQL schemas), independent review `0` blockers.
 - [x] **Hourly-only places** (`2026-12-23`, branch `fix/hourly-only-pricing`, off `006-uc06-mobile-reviews` @ `6477f2a`)
   - A place rented by the hour only keeps its hourly price in `price`: `nightlyPriceOf` stops the app from selling it per night. The availability card picks a day in hourly mode, and `LocationBookingScreen` shows hourly bookings in hours.
   - Verified: typecheck `0`, unit and offline E2E passed, live `uc05-live-fullstack` `2/2`.

@@ -74,6 +74,7 @@
 
 ### `UC-02.1`: Xem danh sách thông báo cá nhân
 - **Status**: `[PASS]`
+- **Older items** (branch `fix/list-limits`): "Xem thông báo cũ hơn" loads the notifications after the newest 100, one page at a time.
 - **Main Flow**: `userService.getMyNotifications()` calls `GET /notifications/me` with `includeUnreadCount=true` (normalized via `normalizeNotificationListResponse`); `useNotifications` scopes `userKeys.notifications(userId)` and gates on `isAuthenticated && Boolean(userId)`; `HomeScreen` renders server `unreadCount` badge (`> 0`, `99+` cap) and guards guest taps to `Auth -> SignIn`; `NotificationsScreen` renders newest-first items with 8 event labels + `"Chung"` fallback (`getNotificationTypeLabel`), loading, empty (`"Chưa có thông báo nào"`), error + retry, pull-to-refresh, and guest/session-expiry guard; `logoutCleanupHandler` (`queryClient.clear()`) prevents cross-account leakage.
 - **Alt/Exception Flows**: `1a` (guest blocked), `2a` (empty), `3a` (fetch/refresh error + retry): **PASS**.
 - **Verification**: `notificationUtils.test.ts`, `HomeScreen.notifications.test.tsx`, `NotificationsScreen.test.tsx`, `e2e/uc02-notifications.e2e.test.tsx`, and `e2e/uc02-live-fullstack.e2e.test.tsx` (`LIVE_E2E=1` HTTP+MySQL against `be-datn` UC-02).
@@ -99,6 +100,7 @@
 
 ### `UC-03.1`: Tìm kiếm và lọc địa điểm (Từ khóa, bản đồ, giá, loại hình)
 - **Status**: `[PASS]`
+- **Map** (branch `fix/list-limits`): loads up to 500 places in the radius instead of 50.
 - **Main Flow**: Shared `src/shared/api/locationCatalog.ts` (`getServices` filtering `isActive !== false`, `toLocationQueryParams` serializing `serviceIds` comma-separated `ALL`-match) and `src/shared/components/LocationFilterModal.tsx` (syncs via `useEffect` on `[visible, initialFilters]`, removes dead `selectedRating` filter, supports `locationTypeId`, price range, `minArea`/`maxArea`, `guestCount` stepper, multi-select `serviceIds`, `sortBy`/`sortOrder`); `LocationListScreen` & `MapScreen` + `useLocationMap` share full filters without `modules/location` coupling (`0` cross-module imports in `src/modules/map/`), and `MapScreen` renders non-blocking GPS permission-denied banner with `"Mở Cài đặt"` (`Linking.openSettings()`).
 - **Alt/Exception Flows**: `2a` (empty results reset + API error `"Thử lại"`): **PASS**.
 - **Verification**: `LocationFilterModal.test.tsx`, `LocationListScreen.test.tsx`, `useLocationMap.test.ts`, `MapScreen.test.tsx`, `e2e/uc03-location-discovery.e2e.test.tsx`, and `e2e/uc03-live-fullstack.e2e.test.tsx` (`LIVE_E2E=1` HTTP+MySQL against `be-datn`).
