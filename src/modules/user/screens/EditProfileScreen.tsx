@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -23,6 +22,7 @@ import {
 } from "@/shared/utils/authValidation";
 import { useUpdateProfile } from "../hooks/useUserQueries";
 import { userService } from "../services/userService";
+import { Alert } from "@/shared/components/AppDialog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "EditProfile">;
 
@@ -120,7 +120,7 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
         avatarUrl: trimmedAvatar || undefined,
       });
       Alert.alert("Thành công", "Cập nhật thông tin cá nhân thành công.", [
-        { text: "OK", onPress: () => navigation.goBack() },
+        { text: "Đã hiểu", onPress: () => navigation.goBack() },
       ]);
     } catch (err: unknown) {
       Alert.alert(

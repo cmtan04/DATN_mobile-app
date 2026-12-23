@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Alert,
   Modal,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { axiosClient } from "@/shared/api/axiosClient";
 import { theme } from "@/app/theme";
+import { Alert } from "@/shared/components/AppDialog";
 
 interface ReviewBottomSheetProps {
   visible: boolean;

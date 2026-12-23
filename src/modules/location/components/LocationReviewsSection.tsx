@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   ActivityIndicator,
-  Alert,
   Modal,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import {
   LocationReviewItem,
   reviewService,
 } from "../services/reviewService";
+import { Alert } from "@/shared/components/AppDialog";
 
 interface LocationReviewsSectionProps {
   locationId: number;

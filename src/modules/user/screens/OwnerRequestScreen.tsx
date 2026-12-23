@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,6 +24,7 @@ import {
 } from "@/modules/auth/hooks/useAuthMutations";
 import { useOwnerRequest } from "../hooks/useUserQueries";
 import { userService } from "../services/userService";
+import { Alert } from "@/shared/components/AppDialog";
 
 const REQUEST_STATUS_MAP: Record<
   number,

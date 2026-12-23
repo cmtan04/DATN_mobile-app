@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
@@ -16,6 +15,7 @@ import { isValidPassword } from "@/shared/utils/authValidation";
 import { AuthInput } from "../components/AuthInput";
 import { AuthButton } from "../components/AuthButton";
 import { useResetPasswordMutation } from "../hooks/useAuthMutations";
+import { Alert } from "@/shared/components/AppDialog";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "ResetPassword">;
 

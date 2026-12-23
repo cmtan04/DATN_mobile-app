@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +14,7 @@ import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { AuthInput } from "@/modules/auth/components/AuthInput";
 import { isValidPassword } from "@/shared/utils/authValidation";
 import { useChangePassword } from "../hooks/useUserQueries";
+import { Alert } from "@/shared/components/AppDialog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ChangePassword">;
 
@@ -51,7 +51,7 @@ export const ChangePasswordScreen: React.FC<Props> = ({ navigation }) => {
       setNewPassword("");
       setConfirmPassword("");
       Alert.alert("Thành công", "Đổi mật khẩu thành công.", [
-        { text: "OK", onPress: () => navigation.goBack() },
+        { text: "Đã hiểu", onPress: () => navigation.goBack() },
       ]);
     } catch (err: unknown) {
       Alert.alert(

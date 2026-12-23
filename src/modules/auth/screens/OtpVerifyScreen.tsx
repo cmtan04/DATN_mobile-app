@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Alert,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
@@ -20,6 +19,7 @@ import {
   useVerifyEmailMutation,
   useSendOtpMutation,
 } from "../hooks/useAuthMutations";
+import { Alert } from "@/shared/components/AppDialog";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "OtpVerify">;
 

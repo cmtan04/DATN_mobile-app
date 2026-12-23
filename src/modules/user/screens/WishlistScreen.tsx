@@ -1,7 +1,6 @@
 import React from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -20,6 +19,7 @@ import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { useInfiniteLocationsQuery } from "@/modules/location/hooks/useLocationQueries";
 import { LocationCard } from "@/modules/location/components/LocationCard";
 import { LocationListItem } from "@/shared/types/location";
+import { Alert } from "@/shared/components/AppDialog";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
