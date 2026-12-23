@@ -25,7 +25,18 @@
     },
     "plugins": [
       "expo-secure-store",
-      ["expo-notifications", { "defaultChannel": "default" }]
-    ]
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "default"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7b514b1b-d4f7-42a9-859d-fbfbdecc89c6"
+      }
+    },
+    "owner": "cmtan"
   }
 }
