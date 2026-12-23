@@ -232,7 +232,9 @@ describe("usePushNotifications UC-02.4", () => {
         },
       },
     });
-    expect(navRef.navigate).toHaveBeenCalledWith("MyBookings");
+    expect(navRef.navigate).toHaveBeenCalledWith("MyBookings", {
+      refreshedAt: expect.any(Number),
+    });
 
     // Unauthenticated tap -> Auth SignIn
     act(() => {

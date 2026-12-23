@@ -4,6 +4,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from "@jest/globals
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import {
   NavigationContainer,
+  useNavigation,
   useNavigationContainerRef,
 } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -56,11 +57,21 @@ const StubBookingTicket = ({
   </View>
 );
 
-const StubMyBookings = () => (
-  <View>
-    <Text>MY_BOOKINGS_SCREEN</Text>
-  </View>
-);
+const StubMyBookings = () => {
+  const navigation = useNavigation();
+  return (
+    <View>
+      <Text>MY_BOOKINGS_SCREEN</Text>
+      <Text onPress={() => navigation.goBack()}>STUB_BACK</Text>
+    </View>
+  );
+};
+
+const openedBookingsThenBack = async (tree: ReturnType<typeof render>) => {
+  await waitFor(() => expect(tree.getByText("MY_BOOKINGS_SCREEN")).toBeTruthy());
+  fireEvent.press(tree.getByText("STUB_BACK"));
+  await waitFor(() => expect(tree.getByTestId("notifications-list")).toBeTruthy());
+};
 
 const createE2EQueryClient = () => {
   const qc = new QueryClient({
@@ -257,17 +268,21 @@ describe("UC-02 Mobile Notifications Mocked E2E", () => {
     fireEvent.press(tree.getByTestId("home-notification-bell"));
     await waitFor(() => expect(tree.getByText("Thanh toán đơn BK-555")).toBeTruthy());
 
+    // 102 has no booking code, so it opens the booking list; come back before the next tap.
     fireEvent.press(tree.getByTestId("notification-item-102"));
+    await openedBookingsThenBack(tree);
     await waitFor(() => expect(patchSpy).toHaveBeenCalledWith("/notifications/102/read"));
     await waitFor(
       () => expect(tree.queryByTestId("notification-unread-dot-102")).toBeNull(),
       { timeout: 5000 }
     );
     fireEvent.press(tree.getByTestId("notification-item-102"));
+    await openedBookingsThenBack(tree);
     expect(patchSpy).toHaveBeenCalledTimes(1);
 
     // 4. Tap 101 -> 403 error banner + list resync removes stale item 101
     fireEvent.press(tree.getByTestId("notification-item-101"));
+    await openedBookingsThenBack(tree);
     await waitFor(() =>
       expect(tree.getByText("Không có quyền thao tác thông báo này")).toBeTruthy()
     );

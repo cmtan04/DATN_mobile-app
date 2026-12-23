@@ -17,6 +17,10 @@ import { useAuthStore } from "@/shared/stores/authStore";
 import { NotificationItem } from "@/shared/types";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import {
+  openNotificationTarget,
+  resolveNotificationNavigationTarget,
+} from "@/shared/utils/notificationNavigation";
+import {
   useMarkNotificationRead,
   useNotifications,
 } from "../hooks/useUserQueries";
@@ -62,6 +66,14 @@ export const NotificationsScreen: React.FC = () => {
   };
 
   const handlePressItem = (item: NotificationItem) => {
+    markAsRead(item);
+    const target = resolveNotificationNavigationTarget(item);
+    if (target.screen !== "Notifications") {
+      openNotificationTarget(navigation, target);
+    }
+  };
+
+  const markAsRead = (item: NotificationItem) => {
     if (item.isRead || pendingIdsRef.current.has(item.id)) {
       return;
     }

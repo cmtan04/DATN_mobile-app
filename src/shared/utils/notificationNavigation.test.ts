@@ -1,6 +1,12 @@
 import { describe, it, expect } from "@jest/globals";
 import { resolveNotificationNavigationTarget } from "./notificationNavigation";
 
+/** The timestamp makes an already open list reload. */
+const BOOKING_LIST = {
+  screen: "MyBookings",
+  params: { refreshedAt: expect.any(Number) },
+};
+
 describe("resolveNotificationNavigationTarget", () => {
   it("routes PAYMENT_SUCCEEDED with valid bookingCode to BookingTicket", () => {
     expect(
@@ -14,16 +20,12 @@ describe("resolveNotificationNavigationTarget", () => {
     });
   });
 
-  it("falls back to Notifications when PAYMENT_SUCCEEDED lacks a valid bookingCode", () => {
-    expect(
-      resolveNotificationNavigationTarget({
-        type: "PAYMENT_SUCCEEDED",
-        bookingCode: "   ",
-      })
-    ).toEqual({ screen: "Notifications" });
-    expect(
-      resolveNotificationNavigationTarget({ type: "PAYMENT_SUCCEEDED" })
-    ).toEqual({ screen: "Notifications" });
+  it("opens the booking list when PAYMENT_SUCCEEDED has no booking code", () => {
+    for (const bookingCode of ["   ", undefined]) {
+      expect(
+        resolveNotificationNavigationTarget({ type: "PAYMENT_SUCCEEDED", bookingCode })
+      ).toEqual(BOOKING_LIST);
+    }
   });
 
   it.each([
@@ -31,16 +33,35 @@ describe("resolveNotificationNavigationTarget", () => {
     "BOOKING_CANCELLED",
     "HOLD_EXPIRED",
     "REFUND_REQUESTED",
+    "BOOKING_CHECKED_IN",
+    "BOOKING_COMPLETED",
+    "REFUND_DECIDED",
+    "REFUND_BANK_INFO_REQUIRED",
+    "BOOKING_NO_SHOW",
+    "NO_SHOW_DECIDED",
   ])("routes %s to MyBookings even if bookingCode is present", (type) => {
     expect(
       resolveNotificationNavigationTarget({ type, bookingCode: "BK-999" })
-    ).toEqual({ screen: "MyBookings" });
+    ).toEqual(BOOKING_LIST);
   });
 
   it("routes OWNER_APPLICATION_DECIDED to OwnerRequest", () => {
     expect(
       resolveNotificationNavigationTarget({ type: "OWNER_APPLICATION_DECIDED" })
     ).toEqual({ screen: "OwnerRequest" });
+  });
+
+  it.each([
+    "GENERAL",
+    "QUESTION_ANSWERED",
+    "QUESTION_CREATED",
+    "REVIEW_CREATED",
+    "OWNER_PAYOUT",
+    "BANK_ACCOUNT_CHANGED",
+  ])("keeps %s on the notification list", (type) => {
+    expect(resolveNotificationNavigationTarget({ type })).toEqual({
+      screen: "Notifications",
+    });
   });
 
   it("falls back to Notifications for REVIEW_REPLIED, OWNER_APPLICATION_SUBMITTED, unknown, or malformed data", () => {

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { bookingService } from "@/modules/booking/services/bookingService";
 import { paymentService } from "@/modules/payment/services/paymentService";
 import { GetUserBookingsResponse, UserBookingItem } from "@/shared/types";
+import { ticketCache } from "@/modules/booking/utils/ticketUtils";
 import { MyBookingsScreen } from "./MyBookingsScreen";
 
 const futureDate = (days: number) =>
@@ -54,16 +55,19 @@ const renderScreen = (navigation = { navigate: jest.fn() }) => {
       mutations: { retry: false, gcTime: 0 },
     },
   });
+  const ui = (params?: { refreshedAt?: number }) => (
+    <QueryClientProvider client={qc}>
+      <MyBookingsScreen
+        navigation={navigation as never}
+        route={{ key: "mb", name: "MyBookings", params }}
+      />
+    </QueryClientProvider>
+  );
+  const view = render(ui());
   return {
     navigation,
-    ...render(
-      <QueryClientProvider client={qc}>
-        <MyBookingsScreen
-          navigation={navigation as never}
-          route={{ key: "mb", name: "MyBookings", params: undefined }}
-        />
-      </QueryClientProvider>
-    ),
+    ...view,
+    setParams: (params: { refreshedAt: number }) => view.rerender(ui(params)),
   };
 };
 
@@ -187,6 +191,7 @@ describe("MyBookingsScreen refunds", () => {
 
   it("cancels with the chosen bank code", async () => {
     jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(listOf([makeBooking(paid)]));
+    const removeTicket = jest.spyOn(ticketCache, "remove").mockResolvedValue();
     let finish!: () => void;
     const cancel = jest
       .spyOn(paymentService, "cancelBooking")
@@ -211,6 +216,7 @@ describe("MyBookingsScreen refunds", () => {
     });
     finish();
     await waitFor(() => expect(screen.queryByText("Xác nhận hủy phòng")).toBeNull());
+    expect(removeTicket).toHaveBeenCalledWith("BK-9");
   });
 
   it.each([
@@ -357,5 +363,70 @@ describe("MyBookingsScreen no-show", () => {
     expect(await screen.findByText(label)).toBeTruthy();
     expect(screen.queryByText("Tôi đã đến")).toBeNull();
     expect(screen.queryByText(/Hạn phản hồi/)).toBeNull();
+  });
+});
+
+describe("MyBookingsScreen freshness and hours", () => {
+  beforeEach(() => {
+    jest.restoreAllMocks();
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  it("forgets the saved ticket when a 502 still cancelled the booking", async () => {
+    const removeTicket = jest.spyOn(ticketCache, "remove").mockResolvedValue();
+    jest
+      .spyOn(bookingService, "getMyBookings")
+      .mockResolvedValueOnce(listOf([makeBooking({ status: 1, paymentStatus: 0 })]))
+      .mockResolvedValue(listOf([makeBooking()]));
+    jest
+      .spyOn(paymentService, "cancelBooking")
+      .mockRejectedValue({ response: { status: 502, data: {} } });
+    renderScreen();
+    fireEvent.press(await screen.findByText("Hủy đơn"));
+    fireEvent.press(screen.getByText("Xác nhận hủy phòng"));
+    await waitFor(() => expect(removeTicket).toHaveBeenCalledWith("BK-9"));
+    expect(Alert.alert).toHaveBeenCalledWith("Đã hủy đơn", expect.any(String));
+  });
+
+  it("reloads from page 1 and closes the detail when a notification reopens it", async () => {
+    const list = jest
+      .spyOn(bookingService, "getMyBookings")
+      .mockImplementation(async (params) =>
+        params?.page === 2
+          ? listOf([makeBooking({ id: 10, bookingCode: "BK-10" })], 2, 2)
+          : listOf([makeBooking()], 1, 2)
+      );
+    const { setParams } = renderScreen();
+    fireEvent.press(await screen.findByText("Tải thêm"));
+    await screen.findByText("#BK-10");
+    fireEvent.press(screen.getAllByText("Xem chi tiết")[0]);
+    expect(screen.getByTestId("booking-detail")).toBeTruthy();
+
+    setParams({ refreshedAt: 123 });
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+    );
+    expect(await screen.findByText("#BK-9")).toBeTruthy();
+    expect(screen.queryByTestId("booking-detail")).toBeNull();
+    expect(screen.queryByText("#BK-10")).toBeNull();
+  });
+
+  it("shows the hours of an hourly booking in the list and the detail", async () => {
+    jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(
+      listOf([
+        makeBooking({
+          bookingType: "HOURLY",
+          startTime: "2026-12-23T15:00:00.000Z",
+          endTime: "2026-12-23T19:00:00.000Z",
+        }),
+      ])
+    );
+    renderScreen();
+    expect(
+      await screen.findByText("22:00 23/12/2026 – 02:00 24/12/2026")
+    ).toBeTruthy();
+    fireEvent.press(screen.getByText("Xem chi tiết"));
+    expect(screen.getByText("Nhận phòng: 22:00 23/12/2026")).toBeTruthy();
+    expect(screen.getByText("Trả phòng: 02:00 24/12/2026")).toBeTruthy();
   });
 });

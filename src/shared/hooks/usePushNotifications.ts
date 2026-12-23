@@ -9,7 +9,10 @@ import {
   registerForPushNotificationsAsync,
   syncDeviceTokenWithBackend,
 } from "@/shared/services/pushNotificationService";
-import { resolveNotificationNavigationTarget } from "@/shared/utils/notificationNavigation";
+import {
+  openNotificationTarget,
+  resolveNotificationNavigationTarget,
+} from "@/shared/utils/notificationNavigation";
 import { bookingKeys } from "@/modules/booking/hooks/useBookingQueries";
 import { userKeys } from "@/modules/user/hooks/useUserQueries";
 
@@ -42,14 +45,12 @@ export const usePushNotifications = (
         return;
       }
 
-      const target = resolveNotificationNavigationTarget(
-        response.notification?.request?.content?.data
+      openNotificationTarget(
+        navigationRef,
+        resolveNotificationNavigationTarget(
+          response.notification?.request?.content?.data
+        )
       );
-      if (target.screen === "BookingTicket") {
-        navigationRef.navigate("BookingTicket", target.params);
-      } else {
-        navigationRef.navigate(target.screen);
-      }
     },
     [navigationRef]
   );

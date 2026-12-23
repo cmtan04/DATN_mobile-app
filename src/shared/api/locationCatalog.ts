@@ -111,7 +111,7 @@ export const locationCatalog = {
     const response = await axiosClient.get<LocationType[]>(
       "/locations/location-types"
     );
-    return response.data;
+    return response.data.filter((type) => type.isActive !== false);
   },
 
   getServices: async (): Promise<ServiceCatalogItem[]> => {
