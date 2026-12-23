@@ -77,6 +77,11 @@ export const MapPreviewCard: React.FC<MapPreviewCardProps> = ({
           />
 
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={
+              location.isFavourite ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"
+            }
+            hitSlop={8}
             activeOpacity={0.8}
             onPress={() => onToggleFavorite(location.id)}
             style={styles.heartButton}
@@ -112,8 +117,10 @@ export const MapPreviewCard: React.FC<MapPreviewCardProps> = ({
             </View>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Đóng"
               onPress={onClose}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={11}
               style={styles.closeBtn}
             >
               <Ionicons
@@ -148,6 +155,9 @@ export const MapPreviewCard: React.FC<MapPreviewCardProps> = ({
               {totalLocations > 1 && (
                 <View style={styles.cycleGroup}>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Chỗ ở trước"
+                    hitSlop={{ top: 9, bottom: 9, left: 9, right: 2 }}
                     onPress={() => onCycle("prev")}
                     style={styles.cycleBtn}
                   >
@@ -158,6 +168,9 @@ export const MapPreviewCard: React.FC<MapPreviewCardProps> = ({
                     />
                   </TouchableOpacity>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Chỗ ở sau"
+                    hitSlop={{ top: 9, bottom: 9, left: 2, right: 6 }}
                     onPress={() => onCycle("next")}
                     style={styles.cycleBtn}
                   >

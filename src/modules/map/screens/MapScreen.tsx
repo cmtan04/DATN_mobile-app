@@ -257,6 +257,8 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   gpsSettingsBtn: {
+    minHeight: 40,
+    justifyContent: "center",
     backgroundColor: theme.colors.primary,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -307,6 +309,8 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   showFirstBtn: {
+    minHeight: 40,
+    justifyContent: "center",
     backgroundColor: theme.colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -318,6 +322,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   expandRadiusBtn: {
+    minHeight: 40,
+    justifyContent: "center",
     backgroundColor: theme.colors.secondary,
     paddingHorizontal: 10,
     paddingVertical: 6,
