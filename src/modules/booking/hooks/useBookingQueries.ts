@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { bookingService } from "../services/bookingService";
+import { nextDay, RoomCounts } from "../utils/availabilitySelection";
 import { ticketCache } from "../utils/ticketUtils";
 import {
   BookingStatus,
@@ -39,9 +40,11 @@ export const forgetRefusedTickets = async (bookingCodes: string[]): Promise<void
 
 export const useAvailableRooms = (
   params: GetAvailableRoomsRequest,
-  enabled = true
+  enabled = true,
+  staleTime?: number
 ) => {
   return useQuery({
+    ...(staleTime !== undefined && { staleTime }),
     queryKey: bookingKeys.availableRooms(params),
     queryFn: () => bookingService.getAvailableRooms(params),
     enabled:
@@ -51,6 +54,34 @@ export const useAvailableRooms = (
         ? Boolean(params.startTime && params.endTime)
         : Boolean(params.startDate && params.endDate)),
   });
+};
+
+/** Free rooms for each request, in order. See RoomCounts for null and undefined. */
+export const useRoomCounts = (requests: GetAvailableRoomsRequest[]) =>
+  useQueries({
+    queries: requests.map((params) => ({
+      queryKey: bookingKeys.availableRooms(params),
+      queryFn: () => bookingService.getAvailableRooms(params),
+      staleTime: 60_000,
+      // One call per cell: retrying them all would only feed the rate limit
+      retry: false,
+    })),
+    combine: (results) =>
+      results.map(({ data, isError }) =>
+        data ? data.availableRooms : isError ? null : undefined
+      ),
+  });
+
+export const useNightCounts = (locationId: number, days: string[]): RoomCounts => {
+  const counts = useRoomCounts(
+    days.map((day) => ({
+      locationId,
+      bookingType: "NIGHTLY",
+      startDate: day,
+      endDate: nextDay(day),
+    }))
+  );
+  return Object.fromEntries(days.map((day, index) => [day, counts[index]]));
 };
 
 export const useCreateBooking = () => {

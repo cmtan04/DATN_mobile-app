@@ -16,6 +16,14 @@ import {
   parseLocalDate,
   toApiDateString,
 } from "../utils/bookingUtils";
+import { useNightCounts } from "../hooks/useBookingQueries";
+import {
+  FEW_ROOMS_COLOR,
+  isFewRooms,
+  pickNight,
+  RoomCounts,
+  roomCountSpoken,
+} from "../utils/availabilitySelection";
 
 interface DateRangeModalProps {
   visible: boolean;
@@ -23,6 +31,8 @@ interface DateRangeModalProps {
   initialEndDate: string;
   /** Pick one day instead of a stay; the end is then the next day. */
   singleDay?: boolean;
+  /** Shows the free rooms of this place under each day. */
+  locationId?: number;
   onClose: () => void;
   onConfirm: (startDate: string, endDate: string) => void;
 }
@@ -31,21 +41,54 @@ const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
 /** Mounted on each opening, so it always starts from the current dates. */
 export const DateRangeModal: React.FC<DateRangeModalProps> = (props) =>
-  props.visible ? <DateRangeSheet {...props} /> : null;
+  !props.visible ? null : props.locationId ? (
+    <CountedDateRangeSheet {...props} locationId={props.locationId} />
+  ) : (
+    <DateRangeSheet {...props} />
+  );
 
-const DateRangeSheet: React.FC<DateRangeModalProps> = ({
+const firstOfMonth = (dateStr: string): Date => {
+  const date = dateStr ? parseLocalDate(dateStr) : new Date();
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+};
+
+const CountedDateRangeSheet: React.FC<
+  DateRangeModalProps & { locationId: number }
+> = (props) => {
+  const [month, setMonth] = useState(() => firstOfMonth(props.initialStartDate));
+  const today = toApiDateString(new Date());
+  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const days = Array.from({ length: lastDay }, (_, index) =>
+    toApiDateString(addDays(month, index))
+  ).filter((day) => day >= today);
+  const roomCounts = useNightCounts(props.locationId, days);
+  return (
+    <DateRangeSheet {...props} roomCounts={roomCounts} onMonthChange={setMonth} />
+  );
+};
+
+interface DateRangeSheetProps extends DateRangeModalProps {
+  roomCounts?: RoomCounts;
+  onMonthChange?: (month: Date) => void;
+}
+
+const DateRangeSheet: React.FC<DateRangeSheetProps> = ({
   visible,
   initialStartDate,
   initialEndDate,
   singleDay = false,
   onClose,
   onConfirm,
+  roomCounts,
+  onMonthChange,
 }) => {
   const todayStr = useMemo(() => toApiDateString(new Date()), []);
-  const [viewMonth, setViewMonth] = useState<Date>(() => {
-    const start = parseLocalDate(initialStartDate);
-    return new Date(start.getFullYear(), start.getMonth(), 1);
-  });
+  const [viewMonth, setViewMonth] = useState<Date>(() => firstOfMonth(initialStartDate));
+  const moveMonth = (months: number) => {
+    const next = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + months, 1);
+    setViewMonth(next);
+    onMonthChange?.(next);
+  };
   const [startDate, setStartDate] = useState(initialStartDate);
   const [endDate, setEndDate] = useState(initialEndDate);
 
@@ -66,22 +109,20 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
     return cells;
   }, [viewMonth]);
 
+  const selection = { start: startDate, end: endDate };
+
   const handleSelectDay = (dateStr: string) => {
     if (dateStr < todayStr) return;
 
-    if (singleDay || !startDate || (startDate && endDate)) {
+    if (singleDay) {
       setStartDate(dateStr);
       setEndDate("");
       return;
     }
 
-    if (dateStr <= startDate) {
-      setStartDate(dateStr);
-      setEndDate("");
-      return;
-    }
-
-    setEndDate(dateStr);
+    const next = pickNight(selection, dateStr, roomCounts ?? {});
+    setStartDate(next.start);
+    setEndDate(next.end);
   };
 
   const effectiveEnd =
@@ -140,11 +181,7 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Tháng trước"
               hitSlop={8}
-              onPress={() =>
-                setViewMonth(
-                  new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1)
-                )
-              }
+              onPress={() => moveMonth(-1)}
               style={styles.navBtn}
             >
               <Ionicons name="chevron-back" size={20} color={theme.colors.foreground} />
@@ -156,11 +193,7 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Tháng sau"
               hitSlop={8}
-              onPress={() =>
-                setViewMonth(
-                  new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1)
-                )
-              }
+              onPress={() => moveMonth(1)}
               style={styles.navBtn}
             >
               <Ionicons name="chevron-forward" size={20} color={theme.colors.foreground} />
@@ -188,17 +221,27 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
                 Boolean(startDate && endDate) &&
                 cell.dateStr > startDate &&
                 cell.dateStr < endDate;
+              const hasCount = Boolean(roomCounts) && !isPast;
+              const count = roomCounts?.[cell.dateStr];
+              const isSoldOut = hasCount && count === 0;
+              const isDisabled =
+                isPast ||
+                (isSoldOut &&
+                  pickNight(selection, cell.dateStr, roomCounts ?? {}) === selection);
 
               return (
                 <TouchableOpacity
                   accessibilityRole="button"
-                  accessibilityLabel={formatDateDisplay(cell.dateStr)}
+                  accessibilityLabel={
+                    formatDateDisplay(cell.dateStr) +
+                    (hasCount ? `, ${roomCountSpoken(count)}` : "")
+                  }
                   accessibilityState={{
-                    disabled: isPast,
+                    disabled: isDisabled,
                     selected: isStart || isEnd || isInRange,
                   }}
                   key={cell.dateStr}
-                  disabled={isPast}
+                  disabled={isDisabled}
                   onPress={() => handleSelectDay(cell.dateStr)}
                   style={[
                     styles.dayCell,
@@ -210,11 +253,23 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
                     style={[
                       styles.dayText,
                       isPast && styles.dayPast,
+                      isSoldOut && styles.daySoldOut,
                       (isStart || isEnd) && styles.daySelectedText,
                     ]}
                   >
                     {cell.day}
                   </Text>
+                  {hasCount && (
+                    <Text
+                      style={[
+                        styles.dayRooms,
+                        isFewRooms(count) && styles.dayFewRooms,
+                        (isStart || isEnd) && styles.dayRoomsSelected,
+                      ]}
+                    >
+                      {count === undefined ? "…" : count === null ? "–" : count || "Hết"}
+                    </Text>
+                  )}
                 </TouchableOpacity>
               );
             })}
@@ -328,6 +383,18 @@ const styles = StyleSheet.create({
   dayPast: {
     color: "#c4c4c4",
   },
+  daySoldOut: {
+    color: theme.colors.mutedForeground,
+    textDecorationLine: "line-through",
+  },
+  dayRooms: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontVariant: ["tabular-nums"],
+    color: theme.colors.mutedForeground,
+  },
+  dayFewRooms: { color: FEW_ROOMS_COLOR, fontWeight: "600" },
+  dayRoomsSelected: { color: theme.colors.surface },
   daySelectedText: {
     color: theme.colors.surface,
     fontWeight: "700",
