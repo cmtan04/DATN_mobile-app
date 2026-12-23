@@ -5,7 +5,7 @@
 - **Reference Specs**:
   - `Báo cáo/Tuần 4/Tuan_04_Phan_tich_yeu_cau_SRS.md` (§4, `UC-01.1`–`UC-10.4`)
   - `Báo cáo/Tuần 5/Tuan_05_Thiet_ke_he_thong.md` (§2.1, §3.3, §3.4, §5.2, §6.2)
-- **Latest Update**: `2026-12-23`, branch `007-customer-api-sync` (see "Customer API Sync" at the end)
+- **Latest Update**: `2026-12-23`, branch `008-availability-calendar` (see `UC-03.3`; its live E2E is still to be run again)
 - **Gap Index**: `CODE/mobile-app/docs/gap-analysis.md`
 
 ## Summary Counts
@@ -113,9 +113,9 @@
 
 ### `UC-03.3`: Kiểm tra lịch phòng trống (Theo giờ / Theo đêm)
 - **Status**: `[PASS]`
-- **Main Flow**: `AvailabilityCheckerCard` mounted in `LocationDetailScreen` supports `NIGHTLY` and ISO `HOURLY` mode switching (`HOURLY` disabled without `hourlyPrice`, respecting `minHours`), pre/post-check `roomCount` stepper re-querying `GET /booking/available-rooms` and clamping to `availableRooms`, displaying `availableRooms`, `unitPrice`, `durationUnits`, `estimatedTotal`, and 15% `depositAmount`, and forwarding selected availability prefill params to `LocationBooking`.
-- **Alt/Exception Flows**: `2a` (`availableRooms === 0` or `isOwner` disables `"Đặt ngay"`): **PASS**; `3a` (`extractApiErrorMessage` Vietnamese validation errors): **PASS**.
-- **Verification**: `AvailabilityCheckerCard.test.tsx`, `e2e/uc03-location-discovery.e2e.test.tsx`, and `e2e/uc03-live-fullstack.e2e.test.tsx`.
+- **Main Flow**: `AvailabilityCheckerCard` mounted in `LocationDetailScreen` shows the free rooms of the next 14 days (or of a month in `DateRangeModal`) and of each hour from 07:00 to 23:00 (`HOURLY` disabled without `hourlyPrice`, respecting `minHours`). Picking a period quotes it with `GET /booking/available-rooms`: `availableRooms`, `estimatedTotal` and 15% `depositAmount`, with `roomCount` kept within `availableRooms`, and forwarding selected availability prefill params to `LocationBooking`.
+- **Alt/Exception Flows**: `2a` (`availableRooms === 0` or `isOwner` disables `"Đặt phòng"`): **PASS**; `3a` (`extractApiErrorMessage` Vietnamese validation errors): **PASS**.
+- **Verification**: `AvailabilityCheckerCard.test.tsx`, `DateRangeModal.test.tsx`, `availabilitySelection.test.ts`, `e2e/uc03-location-discovery.e2e.test.tsx`, and `e2e/uc03-live-fullstack.e2e.test.tsx`.
 
 ### `UC-03.4`: Lưu / bỏ lưu địa điểm yêu thích
 - **Status**: `[PASS]`
