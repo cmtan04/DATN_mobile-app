@@ -1,5 +1,6 @@
 import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { MainTabParamList } from "./types";
 import { theme } from "@/app/theme";
@@ -11,6 +12,7 @@ import { WishlistScreen, ProfileScreen } from "@/modules/user";
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export const MainTabNavigator: React.FC = () => {
+  const { bottom } = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={{
@@ -30,8 +32,9 @@ export const MainTabNavigator: React.FC = () => {
         tabBarStyle: {
           backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.border,
-          height: 60,
-          paddingBottom: 8,
+          // Keeps the labels above the phone's own navigation bar
+          height: 60 + bottom,
+          paddingBottom: 8 + bottom,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
