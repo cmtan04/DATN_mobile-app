@@ -64,3 +64,7 @@
   - One request per day or hour, as on the web; a single request for a range of days was put off.
   - Verified: typecheck `0`, unit `300/300`, mocked E2E `19/19`, nights and month view seen on an Android emulator with real data. The hour grid was seen with temporary data only: no place in the local database rents by the hour.
   - Not run: live E2E (`uc03`, `uc05`), waiting for the backend work in progress to finish.
+- [x] **Real-time notifications while the app is open** (`2026-12-23`, branch `feat/notification-stream`)
+  - `useNotificationStream` uses the backend SSE stream that the web already uses; no Firebase and no new library.
+  - Alerts while the app is closed come from push, which needs the Android development build.
+  - Known: in "Đơn đặt phòng", pages loaded with "load more", an open booking detail and an open ticket still need a manual reload.
