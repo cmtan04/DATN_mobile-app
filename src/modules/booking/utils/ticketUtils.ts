@@ -16,6 +16,43 @@ export const isEligibleSignedTicket = (
         ticket.status === BookingStatus.CHECKED_IN)
   );
 
+/** Check-out: the end hour when there is one, else 12:00 in Vietnam. NaN when unreadable. */
+const ticketStayEnd = (ticket: BookingTicketResponse): number =>
+  Date.parse(
+    ticket.endTime ?? `${(ticket.endDate ?? "").slice(0, 10)}T05:00:00.000Z`
+  );
+
+export type HostContact =
+  | { kind: "phone"; phone: string }
+  | { kind: "opensAt"; opensAt: string }
+  | { kind: "hidden" | "ended" | "needsNetwork" | "missing" };
+
+/**
+ * What to show about the host. Online, a number sent by the server is always shown;
+ * a saved ticket must stop showing it at check-out, even while the guest stays checked in.
+ */
+export const hostContactOf = (
+  ticket: BookingTicketResponse,
+  isOffline: boolean,
+  now = Date.now()
+): HostContact => {
+  const { contactOpensAt } = ticket;
+  const phone = ticket.owner?.phoneNumber;
+  if (!contactOpensAt) return { kind: "hidden" };
+  if (phone && !isOffline) return { kind: "phone", phone };
+  if (now < Date.parse(contactOpensAt)) {
+    return { kind: "opensAt", opensAt: contactOpensAt };
+  }
+  if (
+    !(now < ticketStayEnd(ticket)) &&
+    (isOffline || ticket.status === BookingStatus.CONFIRMED)
+  ) {
+    return { kind: "ended" };
+  }
+  if (phone) return { kind: "phone", phone };
+  return { kind: isOffline ? "needsNetwork" : "missing" };
+};
+
 /** Tính số giây còn lại từ timestamp expiredAt (hỗ trợ cả giây và mili-giây) */
 export const computeRemainingSeconds = (
   expiredAt?: number,
@@ -53,6 +90,20 @@ export const ticketCache = {
           SecureStore.deleteItemAsync(`${TICKET_CACHE_PREFIX}${code}`)
         ),
       ]);
+    } catch {
+      // Bỏ qua lỗi cache để không ảnh hưởng luồng hiển thị vé
+    }
+  },
+
+  async remove(bookingCode: string): Promise<void> {
+    try {
+      await SecureStore.deleteItemAsync(`${TICKET_CACHE_PREFIX}${bookingCode}`);
+      const rawIndex = await SecureStore.getItemAsync(TICKET_INDEX_KEY);
+      const index: string[] = rawIndex ? JSON.parse(rawIndex) : [];
+      await SecureStore.setItemAsync(
+        TICKET_INDEX_KEY,
+        JSON.stringify(index.filter((c) => c !== bookingCode))
+      );
     } catch {
       // Bỏ qua lỗi cache để không ảnh hưởng luồng hiển thị vé
     }
