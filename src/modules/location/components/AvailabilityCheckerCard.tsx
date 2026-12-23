@@ -297,6 +297,9 @@ export const AvailabilityCheckerCard: React.FC<
             })}
             <View style={styles.durationStepper}>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Giảm số giờ"
+                hitSlop={8}
                 onPress={() => {
                   setDurationHours((prev) => Math.max(effectiveMinHours, prev - 1));
                   clearQuote();
@@ -309,6 +312,9 @@ export const AvailabilityCheckerCard: React.FC<
                 {Math.max(effectiveMinHours, durationHours)}h
               </Text>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Tăng số giờ"
+                hitSlop={8}
                 onPress={() => {
                   setDurationHours((prev) => Math.min(12, prev + 1));
                   clearQuote();
@@ -327,6 +333,9 @@ export const AvailabilityCheckerCard: React.FC<
         <Text style={styles.roomLabel}>Số lượng phòng</Text>
         <View style={styles.stepperControls}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Giảm số phòng"
+            hitSlop={6}
             testID="availability-room-minus"
             onPress={() => handleChangeRoomCount(-1)}
             style={styles.stepperBtn}
@@ -337,6 +346,9 @@ export const AvailabilityCheckerCard: React.FC<
             {roomCount}
           </Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Tăng số phòng"
+            hitSlop={6}
             testID="availability-room-plus"
             onPress={() => handleChangeRoomCount(1)}
             style={styles.stepperBtn}
@@ -419,7 +431,11 @@ export const AvailabilityCheckerCard: React.FC<
         onPress={handleBookPress}
         style={[styles.bookCta, !canProceed && styles.bookCtaDisabled]}
       >
-        <Text style={styles.bookCtaText}>Đặt ngay</Text>
+        <Text
+          style={[styles.bookCtaText, !canProceed && styles.bookCtaTextDisabled]}
+        >
+          Đặt ngay
+        </Text>
       </TouchableOpacity>
 
       <DateRangeModal
@@ -459,6 +475,8 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   modeTab: {
+    minHeight: 44,
+    justifyContent: "center",
     flex: 1,
     paddingVertical: 10,
     borderRadius: theme.radius.md,
@@ -469,7 +487,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.primary,
   },
   modeTabDisabled: {
-    opacity: 0.45,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
   modeText: {
     fontSize: 13,
@@ -513,6 +533,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   presetChip: {
+    minHeight: 40,
+    justifyContent: "center",
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: theme.radius.full,
@@ -653,7 +675,9 @@ const styles = StyleSheet.create({
   },
   bookCtaDisabled: {
     backgroundColor: theme.colors.muted,
-    opacity: 0.6,
+  },
+  bookCtaTextDisabled: {
+    color: theme.colors.mutedForeground,
   },
   bookCtaText: {
     color: "#ffffff",

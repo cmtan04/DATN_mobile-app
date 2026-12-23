@@ -182,7 +182,11 @@ export const HomeScreen: React.FC = () => {
         {/* 5. Recommended Homestays Section */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Gợi Ý Dành Cho Bạn</Text>
-          <TouchableOpacity onPress={() => navigation.navigate("LocationList")}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate("LocationList")}
+            accessibilityRole="button"
+            hitSlop={12}
+          >
             <Text style={styles.seeAllText}>Xem tất cả</Text>
           </TouchableOpacity>
         </View>
@@ -256,9 +260,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   notificationButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.colors.surface,
     justifyContent: "center",
     alignItems: "center",

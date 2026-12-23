@@ -1,5 +1,7 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
+import { StyleSheet } from "react-native";
+import { theme } from "@/app/theme";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { AvailabilityCheckerCard } from "./AvailabilityCheckerCard";
 import { bookingService } from "@/modules/booking/services/bookingService";
@@ -296,5 +298,28 @@ describe("AvailabilityCheckerCard", () => {
     expect(
       await screen.findByText("Thời gian thuê tối thiểu là 2 giờ")
     ).toBeTruthy();
+  });
+
+  it("names its icon buttons and keeps switched-off choices readable", () => {
+    render(
+      <AvailabilityCheckerCard
+        locationId={12}
+        nightlyPrice={1000000}
+        hourlyPrice={null}
+        onProceedBooking={jest.fn()}
+      />
+    );
+    expect(screen.getByLabelText("Giảm số phòng")).toBeTruthy();
+    expect(screen.getByLabelText("Tăng số phòng")).toBeTruthy();
+
+    for (const [testID, text] of [
+      ["availability-mode-hourly", "Theo giờ"],
+      ["availability-book-btn", "Đặt ngay"],
+    ]) {
+      const button = StyleSheet.flatten(screen.getByTestId(testID).props.style);
+      const label = StyleSheet.flatten(screen.getByText(text).props.style);
+      expect(button.opacity ?? 1).toBe(1);
+      expect(label.color).toBe(theme.colors.mutedForeground);
+    }
   });
 });

@@ -163,6 +163,8 @@ export const LocationReviewsSection: React.FC<LocationReviewsSectionProps> = ({
                 <View style={styles.reviewActions}>
                   <Text style={styles.ratingBadge}>★ {review.rating}</Text>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    hitSlop={14}
                     accessibilityLabel="Báo cáo đánh giá"
                     onPress={() => handleOpenReport(review)}
                   >
@@ -286,6 +288,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   filterChip: {
+    minHeight: 40,
+    justifyContent: "center",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: theme.radius.full,
@@ -392,6 +396,8 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   cancelBtn: {
+    minHeight: 44,
+    justifyContent: "center",
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.sm,
   },
@@ -400,6 +406,8 @@ const styles = StyleSheet.create({
     color: theme.colors.mutedForeground,
   },
   submitBtn: {
+    minHeight: 44,
+    justifyContent: "center",
     backgroundColor: theme.colors.danger,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.sm,
