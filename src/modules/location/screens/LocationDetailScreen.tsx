@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   scrollContent: {
-    paddingBottom: 110,
+    paddingBottom: theme.spacing.lg,
   },
   centerLoading: {
     flex: 1,
@@ -771,10 +771,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   stickyFooter: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
