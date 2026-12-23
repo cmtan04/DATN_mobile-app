@@ -74,9 +74,9 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
       },
       {
         onSuccess: () => {
-          if (navigation.canGoBack()) {
-            navigation.goBack();
-          }
+          // Leaves every auth screen at once: the one below may be OTP or sign-up
+          const app = navigation.getParent();
+          if (app?.canGoBack()) app.goBack();
         },
         onError: (error: unknown) => {
           setGeneralError(
