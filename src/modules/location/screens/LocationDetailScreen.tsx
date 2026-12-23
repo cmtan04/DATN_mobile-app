@@ -167,7 +167,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
   const isHourlyOnly = !nightlyAmount && Boolean(location.hourlyPrice);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
@@ -497,15 +497,11 @@ export const LocationDetailScreen: React.FC<Props> = ({
           </TouchableOpacity>
         </View>
       </SafeAreaView>
-    </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
   safeArea: {
     flex: 1,
     backgroundColor: theme.colors.background,
