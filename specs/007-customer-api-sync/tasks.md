@@ -130,7 +130,7 @@ description: "Task list for customer API sync"
 - [X] T037 Viết E2E giả lập cho 5 câu chuyện trong e2e/uc07-customer-api.e2e.test.tsx
 - [X] T038 Viết e2e/helpers/uc07-live-backend.cjs (schema tạm, tài khoản `e2e-*`, tự xóa) và e2e/uc07-customer-api-live.e2e.test.tsx theo 5 kịch bản live
 - [X] T039 Chạy toàn bộ quickstart.md, gồm lại các bài live `uc01`–`uc06`; sửa hết lỗi
-- [ ] T040 Kiểm nhãn trình đọc màn hình, vùng chạm 44 điểm, không lưu và không ghi nhật ký số tài khoản trong các component mới (FR-018, FR-019)
+- [X] T040 Kiểm nhãn trình đọc màn hình, vùng chạm 44 điểm, không lưu và không ghi nhật ký số tài khoản trong các component mới (FR-018, FR-019)
 - [ ] T041 Cập nhật docs/usecase-audit.md, docs/gap-analysis.md và docs/task.md
 
 ## Dependencies & Execution Order
@@ -149,3 +149,7 @@ description: "Task list for customer API sync"
 1. MVP: Phase 1–3, khách nhận được tiền hoàn.
 2. Thêm US2, rồi US3 và US4, rồi US5.
 3. Phase 8, review độc lập và bằng chứng. Không push khi chưa được duyệt.
+
+## Phase 9: Convergence
+
+- [X] T042 Thêm gợi ý liên hệ hỗ trợ vào vé khi chủ phòng chưa có số, ở src/modules/booking/components/TicketHostContact.tsx per US4/AC3 (partial)
