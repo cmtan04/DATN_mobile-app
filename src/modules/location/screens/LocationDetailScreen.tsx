@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image,
+  Linking,
   Share,
   StyleSheet,
 } from "react-native";
@@ -74,6 +75,20 @@ export const LocationDetailScreen: React.FC<Props> = ({
     } catch {
       // ignore cancelled share
     }
+  };
+
+  const handleOpenMap = () => {
+    const address = location?.address;
+    if (!address) return;
+    const query =
+      address.lat && address.lng
+        ? `${address.lat},${address.lng}`
+        : address.fullAddress;
+    Linking.openURL(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+    ).catch(() =>
+      Alert.alert("Không thể mở Google Maps", "Vui lòng thử lại sau.")
+    );
   };
 
   const isOwner = Boolean(
@@ -414,21 +429,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
               </View>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() =>
-                  navigation.navigate("MainTabs", {
-                    screen: "MapTab",
-                    params: {
-                      lat: location.address?.lat
-                        ? Number(location.address.lat)
-                        : undefined,
-                      lng: location.address?.lng
-                        ? Number(location.address.lng)
-                        : undefined,
-                      title: location.name,
-                      locationId: location.id,
-                    },
-                  })
-                }
+                onPress={handleOpenMap}
                 style={styles.openMapButton}
               >
                 <Text style={styles.openMapButtonText}>Xem bản đồ</Text>

@@ -1,6 +1,6 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { Alert, ScrollView } from "react-native";
+import { Alert, Linking, ScrollView } from "react-native";
 import { fireEvent, render as renderUi, screen } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LocationDetailScreen } from "./LocationDetailScreen";
@@ -255,11 +255,11 @@ describe("LocationDetailScreen", () => {
     media: [],
     services: [],
   };
-  const renderNightlyOnly = () => {
+  const renderNightlyOnly = (overrides = {}) => {
     (useLocationDetailQuery as jest.Mock<any>).mockReturnValue({
       isLoading: false,
       isError: false,
-      data: nightlyOnly,
+      data: { ...nightlyOnly, ...overrides },
     });
     render(
       <LocationDetailScreen
@@ -294,5 +294,19 @@ describe("LocationDetailScreen", () => {
     expect(mockNavigation.navigate).toHaveBeenCalledWith("Auth", {
       screen: "SignIn",
     });
+  });
+
+  it.each([
+    [{ fullAddress: "Đà Lạt", lat: 11.94, lng: 108.45 }, "11.94,108.45"],
+    [{ fullAddress: "12 Trần Phú, Đà Lạt" }, "12 Trần Phú, Đà Lạt"],
+  ])("opens the place in Google Maps, not the in-app map", (address, query) => {
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    renderNightlyOnly({ address });
+    fireEvent.press(screen.getByText("Xem bản đồ"));
+
+    expect(open).toHaveBeenCalledWith(
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+    );
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
   });
 });
