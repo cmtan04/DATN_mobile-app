@@ -1,5 +1,4 @@
 import { fork, type ChildProcess } from "node:child_process";
-import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
 import {
@@ -15,7 +14,8 @@ import { paymentService } from "@/modules/payment/services/paymentService";
 import { useAuthStore } from "@/shared/stores/authStore";
 
 const describeLive = process.env.LIVE_E2E === "1" ? describe : describe.skip;
-const BE_DIR = path.resolve(__dirname, "../../be-datn");
+const BE_DIR =
+  process.env.BE_DATN_DIR ?? path.resolve(__dirname, "../../be-datn");
 const HELPER = path.resolve(__dirname, "../../fe-datn/e2e/helpers/uc03-live-backend.cjs");
 const LIVE_URL = "http://127.0.0.1:8094";
 
@@ -76,16 +76,6 @@ const nodeHttpAdapter = (config: InternalAxiosRequestConfig): Promise<AxiosRespo
     req.end();
   });
 
-const parseEnv = (p: string): Record<string, string> => {
-  if (!fs.existsSync(p)) return {};
-  const out: Record<string, string> = {};
-  for (const line of fs.readFileSync(p, "utf8").split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m) out[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
-  }
-  return out;
-};
-
 describeLive("mobile-app UC-04 Live Full-Stack E2E (be-datn + MySQL 3306)", () => {
   let child: ChildProcess | null = null;
   let customerEmail = "";
@@ -93,7 +83,6 @@ describeLive("mobile-app UC-04 Live Full-Stack E2E (be-datn + MySQL 3306)", () =
   let locationId = 0;
 
   beforeAll(async () => {
-    const envFile = parseEnv(path.join(BE_DIR, ".env"));
     const ready = await new Promise<{
       customer: { email: string };
       password: string;
@@ -105,8 +94,6 @@ describeLive("mobile-app UC-04 Live Full-Stack E2E (be-datn + MySQL 3306)", () =
         env: {
           ...process.env,
           VITE_API_BASE_URL: LIVE_URL,
-          UC03_MYSQL_USER: envFile.DB_USERNAME,
-          UC03_MYSQL_PASSWORD: envFile.DB_PASSWORD ?? "",
         },
       });
       const timer = setTimeout(() => reject(new Error("Fixture timeout")), 45_000);

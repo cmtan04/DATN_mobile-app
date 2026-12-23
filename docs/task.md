@@ -63,8 +63,12 @@
   - The place page shows the free rooms of the next 14 days, of a whole month, and of each hour from 07:00 to 23:00. Guests tap what is free and the price loads by itself.
   - One request per day or hour, as on the web; a single request for a range of days was put off.
   - Verified: typecheck `0`, unit `300/300`, mocked E2E `19/19`, nights and month view seen on an Android emulator with real data. The hour grid was seen with temporary data only: no place in the local database rents by the hour.
-  - Not run: live E2E (`uc03`, `uc05`), waiting for the backend work in progress to finish.
+  - Live E2E passed on `2026-12-24`, see "Live check" below.
 - [x] **Real-time notifications while the app is open** (`2026-12-23`, branch `feat/notification-stream`)
   - `useNotificationStream` uses the backend SSE stream that the web already uses; no Firebase and no new library.
   - Alerts while the app is closed come from push, which needs the Android development build.
   - Known: in "Đơn đặt phòng", pages loaded with "load more", an open booking detail and an open ticket still need a manual reload.
+- [x] **Live check against backend `develop`** (`2026-12-24`, backend `fd86b03`, branch `test/live-backend-dir`)
+  - All seven live files passed, `15/15` tests, on throwaway MySQL schemas: hourly booking from the new grid and a notification through the live stream included.
+  - `uc02` to `uc07` take the backend folder from `BE_DATN_DIR`, so a build of `develop` can be tested without switching the main checkout. `uc01` still needs its own server on port 8089.
+  - Left: receive a real notification on the Android emulator, signed in.

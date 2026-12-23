@@ -5,7 +5,7 @@
 - **Reference Specs**:
   - `Báo cáo/Tuần 4/Tuan_04_Phan_tich_yeu_cau_SRS.md` (§4, `UC-01.1`–`UC-10.4`)
   - `Báo cáo/Tuần 5/Tuan_05_Thiet_ke_he_thong.md` (§2.1, §3.3, §3.4, §5.2, §6.2)
-- **Latest Update**: `2026-12-23`, branch `008-availability-calendar` (see `UC-03.3`; its live E2E is still to be run again)
+- **Latest Update**: `2026-12-23`, branch `008-availability-calendar` (see `UC-03.3`); live E2E `15/15` on `2026-12-24`
 - **Gap Index**: `CODE/mobile-app/docs/gap-analysis.md`
 
 ## Summary Counts

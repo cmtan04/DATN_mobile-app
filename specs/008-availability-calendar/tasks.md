@@ -94,7 +94,7 @@ description: "Task list for the room availability calendar"
 - [X] T016 Chạy lại toàn bộ kiểm tra tự động trong specs/008-availability-calendar/quickstart.md
 - [X] T017 Kiểm tra trên máy ảo Android theo specs/008-availability-calendar/quickstart.md, chỉ xem, không tạo đơn
 - [X] T018 [P] Cập nhật docs/task.md và docs/usecase-audit.md
-- [ ] T019 Chạy e2e/uc05-live-fullstack.e2e.test.tsx và e2e/uc03-live-fullstack.e2e.test.tsx với backend thật, sau khi người dùng báo backend sửa xong
+- [X] T019 Chạy e2e/uc05-live-fullstack.e2e.test.tsx và e2e/uc03-live-fullstack.e2e.test.tsx với backend thật, sau khi người dùng báo backend sửa xong
 
 ---
 

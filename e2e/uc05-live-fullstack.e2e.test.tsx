@@ -29,7 +29,8 @@ import {
 } from "@/modules/location/components/AvailabilityCheckerCard";
 
 const describeLive = process.env.LIVE_E2E === "1" ? describe : describe.skip;
-const BE_DIR = path.resolve(__dirname, "../../be-datn");
+const BE_DIR =
+  process.env.BE_DATN_DIR ?? path.resolve(__dirname, "../../be-datn");
 const HELPER = path.resolve(__dirname, "../../cms-datn/e2e/helpers/uc05-live-backend.cjs");
 const LIVE_URL = "http://127.0.0.1:8095";
 
