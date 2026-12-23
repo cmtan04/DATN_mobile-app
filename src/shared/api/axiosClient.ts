@@ -3,7 +3,7 @@ import { secureStorage } from "../services/secureStore";
 import { isMockModeEnabled, mobileMockAdapter } from "../services/mock";
 
 export const BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL || "https://datn-be-0shk.onrender.com";
+  process.env.EXPO_PUBLIC_API_URL || "";
 
 type SessionExpiredHandler = () => void;
 let sessionExpiredHandler: SessionExpiredHandler | null = null;
