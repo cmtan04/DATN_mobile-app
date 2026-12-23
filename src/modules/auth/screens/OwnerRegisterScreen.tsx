@@ -248,7 +248,7 @@ export const OwnerRegisterScreen: React.FC<Props> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>Đăng Ký Chủ Nhà 🏡</Text>
+          <Text style={styles.title}>Đăng Ký Chủ Nhà</Text>
           <Text style={styles.subtitle}>
             Tạo tài khoản đối tác mới và gửi hồ sơ cơ sở lưu trú để Ban quản trị xét duyệt.
           </Text>

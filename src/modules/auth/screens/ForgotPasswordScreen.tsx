@@ -81,7 +81,7 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
               color={theme.colors.primary}
             />
           </View>
-          <Text style={styles.title}>Quên Mật Khẩu? 🔐</Text>
+          <Text style={styles.title}>Quên Mật Khẩu?</Text>
           <Text style={styles.subtitle}>
             Nhập email của bạn và chúng tôi sẽ gửi mã OTP gồm 6 chữ số để đặt lại
             mật khẩu.

@@ -106,7 +106,7 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.logoBadge}>
             <Ionicons name="home" size={28} color={theme.colors.surface} />
           </View>
-          <Text style={styles.title}>Chào mừng trở lại! 👋</Text>
+          <Text style={styles.title}>Chào mừng trở lại!</Text>
           <Text style={styles.subtitle}>
             Đăng nhập để khám phá hàng ngàn homestay và ưu đãi tuyệt vời.
           </Text>

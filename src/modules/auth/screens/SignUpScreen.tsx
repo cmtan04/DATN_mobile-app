@@ -28,7 +28,7 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [termsAccepted, setTermsAccepted] = useState(true);
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [generalError, setGeneralError] = useState("");
@@ -118,7 +118,7 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>Tạo Tài Khoản Mới ✨</Text>
+          <Text style={styles.title}>Tạo Tài Khoản Mới</Text>
           <Text style={styles.subtitle}>
             Trải nghiệm đặt homestay nhanh chóng, an toàn và tiện lợi.
           </Text>
