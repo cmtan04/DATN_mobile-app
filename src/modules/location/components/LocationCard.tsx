@@ -157,8 +157,8 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     ...theme.shadows.card,
   },
+  // No flex here: it would override the width given by the parent grid
   gridContainer: {
-    flex: 1,
     marginBottom: theme.spacing.md,
   },
   listContainer: {
