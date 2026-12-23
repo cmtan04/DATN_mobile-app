@@ -35,7 +35,7 @@ describe("US6: SignUpScreen & OtpVerifyScreen (REG)", () => {
       defaultOptions: { mutations: { retry: false, gcTime: 0 }, queries: { retry: false, gcTime: 0 } },
     });
     const nav = createNav();
-    const { getByPlaceholderText, getByText } = render(
+    const { getByPlaceholderText, getByText, queryByText } = render(
       <QueryClientProvider client={qc}>
         <SignUpScreen
           navigation={nav}
@@ -63,6 +63,7 @@ describe("US6: SignUpScreen & OtpVerifyScreen (REG)", () => {
     expect(postSpy).not.toHaveBeenCalled();
 
     fireEvent.press(getByText(/Tôi đồng ý với/));
+    expect(queryByText("Bạn cần đồng ý với Điều khoản dịch vụ")).toBeNull();
     fireEvent.press(getByText("Đăng Ký Tài Khoản"));
 
     await waitFor(() => {
