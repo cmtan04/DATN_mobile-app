@@ -10,6 +10,8 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.stayhub.mobile",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -23,7 +25,7 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-notifications"
+      ["expo-notifications", { "defaultChannel": "default" }]
     ]
   }
 }
