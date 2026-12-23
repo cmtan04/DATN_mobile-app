@@ -74,6 +74,21 @@ describe("LocationCard & useFavoriteAction", () => {
     expect(onToggleFavorite).toHaveBeenCalledTimes(1);
   });
 
+  it("names the unit the listed price is for", () => {
+    const place = { id: 7, name: "Phòng họp", price: 150000 };
+    const card = (priceUnit: string) => (
+      <LocationCard
+        location={{ ...place, priceUnit }}
+        onPress={jest.fn()}
+        onToggleFavorite={jest.fn()}
+      />
+    );
+    const { rerender } = render(card("VND/giờ"));
+    expect(screen.getByText(/\/ giờ/)).toBeTruthy();
+    rerender(card("VND"));
+    expect(screen.getByText(/\/ đêm/)).toBeTruthy();
+  });
+
   it("guest favorite tap shows reminder alert and navigates to Auth -> SignIn with 0 API calls (Q-02=A)", () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const qc = new QueryClient();

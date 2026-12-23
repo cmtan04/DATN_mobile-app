@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
+import { listPriceUnit } from "@/shared/utils/rentalPrice";
 import { resolveMediaUrl } from "@/shared/utils/media";
 import { LocationItem } from "../types";
 
@@ -137,7 +138,10 @@ export const LocationCard: React.FC<LocationCardProps> = ({
         {/* Price Row */}
         <View style={styles.priceRow}>
           <Text style={styles.priceText}>{formatCurrency(location.price)}</Text>
-          <Text style={styles.priceUnit}> / đêm</Text>
+          <Text style={styles.priceUnit}>
+            {" "}
+            / {listPriceUnit(location.priceUnit)}
+          </Text>
         </View>
       </View>
     </TouchableOpacity>
