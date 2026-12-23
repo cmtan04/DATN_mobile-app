@@ -306,6 +306,9 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
             </View>
             <View style={styles.stepper}>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Giảm số phòng"
+                hitSlop={5}
                 style={styles.stepBtn}
                 disabled={roomNumber <= 1}
                 onPress={() => setRoomNumber((n) => Math.max(1, n - 1))}
@@ -314,6 +317,9 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
               </TouchableOpacity>
               <Text style={styles.stepValue}>{roomNumber}</Text>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Tăng số phòng"
+                hitSlop={5}
                 style={styles.stepBtn}
                 disabled={roomNumber >= Math.max(1, availableRooms)}
                 onPress={() =>

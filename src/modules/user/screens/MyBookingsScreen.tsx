@@ -744,13 +744,25 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
           <SafeAreaView style={styles.modalSheet} edges={["bottom"]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Đánh giá địa điểm</Text>
-              <TouchableOpacity onPress={() => setReviewTarget(null)}>
+              <TouchableOpacity
+                onPress={() => setReviewTarget(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Đóng"
+                hitSlop={11}
+              >
                 <Ionicons name="close" size={22} color={theme.colors.foreground} />
               </TouchableOpacity>
             </View>
             <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
               {[1, 2, 3, 4, 5].map((star) => (
-                <TouchableOpacity key={star} onPress={() => setReviewRating(star)}>
+                <TouchableOpacity
+                  key={star}
+                  onPress={() => setReviewRating(star)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${star} sao`}
+                  accessibilityState={{ selected: star === reviewRating }}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                >
                   <Ionicons
                     name={star <= reviewRating ? "star" : "star-outline"}
                     size={28}
@@ -815,6 +827,8 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   tabPill: {
+    minHeight: 44,
+    justifyContent: "center",
     paddingHorizontal: theme.spacing.md,
     paddingVertical: 8,
     borderRadius: theme.radius.full,
@@ -917,6 +931,8 @@ const styles = StyleSheet.create({
     borderTopColor: theme.colors.border,
   },
   primaryAction: {
+    minHeight: 44,
+    justifyContent: "center",
     backgroundColor: theme.colors.primary,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: 8,
@@ -928,6 +944,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   outlineAction: {
+    minHeight: 44,
+    justifyContent: "center",
     borderWidth: 1,
     borderColor: theme.colors.primary,
     paddingHorizontal: theme.spacing.md,
@@ -940,6 +958,8 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   dangerAction: {
+    minHeight: 44,
+    justifyContent: "center",
     borderWidth: 1,
     borderColor: theme.colors.danger,
     paddingHorizontal: theme.spacing.md,

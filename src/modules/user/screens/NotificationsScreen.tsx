@@ -172,9 +172,11 @@ export const NotificationsScreen: React.FC = () => {
         <View testID="notifications-error-banner" style={styles.errorBanner}>
           <Text style={styles.errorBannerText}>{errorBanner}</Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Đóng thông báo lỗi"
             testID="notifications-error-dismiss"
             onPress={() => setErrorBanner(null)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={13}
           >
             <Ionicons name="close" size={18} color={theme.colors.danger} />
           </TouchableOpacity>
