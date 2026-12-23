@@ -90,9 +90,11 @@ export const MapSearchHeader: React.FC<MapSearchHeaderProps> = ({
             />
           ) : searchQuery.length > 0 ? (
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Xóa từ khóa"
               onPress={onClearSearch}
               style={styles.clearBtn}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={12}
             >
               <Ionicons
                 name="close-circle"
@@ -104,6 +106,8 @@ export const MapSearchHeader: React.FC<MapSearchHeaderProps> = ({
         </View>
 
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Vị trí của tôi"
           testID="map-gps-btn"
           activeOpacity={0.85}
           onPress={() => {
@@ -126,6 +130,8 @@ export const MapSearchHeader: React.FC<MapSearchHeaderProps> = ({
 
         {onPressFilter ? (
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Bộ lọc"
             testID="map-open-filter-btn"
             activeOpacity={0.85}
             onPress={() => {
@@ -348,7 +354,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: theme.colors.foreground,
     paddingHorizontal: 12,
-    height: 34,
+    height: 40,
     borderRadius: theme.radius.full,
     gap: 5,
     ...theme.shadows.card,
@@ -361,7 +367,7 @@ const styles = StyleSheet.create({
   radiusPill: {
     backgroundColor: theme.colors.surface,
     paddingHorizontal: 12,
-    height: 34,
+    height: 40,
     borderRadius: theme.radius.full,
     justifyContent: "center",
     alignItems: "center",
