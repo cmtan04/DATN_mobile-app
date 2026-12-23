@@ -23,6 +23,7 @@ import {
   useAvailableRooms,
   useCreateBooking,
 } from "../hooks/useBookingQueries";
+import { nightlyPriceOf } from "@/shared/utils/rentalPrice";
 import {
   addDays,
   calculateNights,
@@ -31,6 +32,13 @@ import {
   formatVnd,
   toApiDateString,
 } from "../utils/bookingUtils";
+
+const formatClock = (iso?: string) => {
+  const time = new Date(iso ?? "");
+  return [time.getHours(), time.getMinutes()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+};
 
 type Props = NativeStackScreenProps<RootStackParamList, "LocationBooking">;
 
@@ -87,11 +95,23 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
     [startDate, endDate]
   );
 
+  const unitLabel = isHourly ? "giờ" : "đêm";
+  const units = isHourly
+    ? Math.ceil(
+        (Date.parse(paramEndTime ?? "") - Date.parse(paramStartTime ?? "")) /
+          3_600_000
+      )
+    : nights;
+  const unitPrice =
+    availability?.unitPrice ??
+    (location && (isHourly ? location.hourlyPrice : nightlyPriceOf(location))) ??
+    0;
+
   const totalAmount = useMemo(
     () =>
       availability?.estimatedTotal ??
-      calculateTotalAmount(location?.price ?? 0, nights, roomNumber),
-    [availability?.estimatedTotal, location?.price, nights, roomNumber]
+      calculateTotalAmount(unitPrice, units, roomNumber),
+    [availability?.estimatedTotal, unitPrice, units, roomNumber]
   );
   const depositAmount = useMemo(
     () => availability?.depositAmount ?? Math.round(totalAmount * 0.15),
@@ -210,7 +230,7 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
                 {location?.address?.fullAddress}
               </Text>
               <Text style={styles.locationPrice}>
-                {formatVnd(location?.price ?? 0)} / {location?.priceUnit || "đêm"}
+                {formatVnd(unitPrice)} / {unitLabel}
               </Text>
             </View>
           </View>
@@ -218,23 +238,45 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
 
         {/* Date Picker Card */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Thời gian lưu trú</Text>
-          <TouchableOpacity
-            style={styles.dateBox}
-            onPress={() => setDateModalVisible(true)}
-          >
-            <View style={styles.dateCol}>
-              <Text style={styles.dateLabel}>Nhận phòng</Text>
-              <Text style={styles.dateValue}>{formatDateDisplay(startDate)}</Text>
+          <Text style={styles.sectionTitle}>
+            {isHourly ? "Thời gian thuê" : "Thời gian lưu trú"}
+          </Text>
+          {isHourly ? (
+            <View style={styles.dateBox}>
+              <View style={styles.dateCol}>
+                <Text style={styles.dateLabel}>Ngày thuê</Text>
+                <Text style={styles.dateValue}>
+                  {formatDateDisplay(toApiDateString(new Date(paramStartTime ?? "")))}
+                </Text>
+              </View>
+              <View style={styles.nightBadge}>
+                <Text style={styles.nightBadgeText}>{units} giờ</Text>
+              </View>
+              <View style={styles.dateCol}>
+                <Text style={styles.dateLabel}>Khung giờ</Text>
+                <Text style={styles.dateValue}>
+                  {`${formatClock(paramStartTime)} - ${formatClock(paramEndTime)}`}
+                </Text>
+              </View>
             </View>
-            <View style={styles.nightBadge}>
-              <Text style={styles.nightBadgeText}>{nights} đêm</Text>
-            </View>
-            <View style={styles.dateCol}>
-              <Text style={styles.dateLabel}>Trả phòng</Text>
-              <Text style={styles.dateValue}>{formatDateDisplay(endDate)}</Text>
-            </View>
-          </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.dateBox}
+              onPress={() => setDateModalVisible(true)}
+            >
+              <View style={styles.dateCol}>
+                <Text style={styles.dateLabel}>Nhận phòng</Text>
+                <Text style={styles.dateValue}>{formatDateDisplay(startDate)}</Text>
+              </View>
+              <View style={styles.nightBadge}>
+                <Text style={styles.nightBadgeText}>{nights} đêm</Text>
+              </View>
+              <View style={styles.dateCol}>
+                <Text style={styles.dateLabel}>Trả phòng</Text>
+                <Text style={styles.dateValue}>{formatDateDisplay(endDate)}</Text>
+              </View>
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Room Quantity & Availability */}
@@ -316,7 +358,7 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
           <Text style={styles.sectionTitle}>Chi tiết thanh toán</Text>
           <View style={styles.priceRow}>
             <Text style={styles.priceLabel}>
-              {formatVnd(location?.price ?? 0)} x {nights} đêm x {roomNumber} phòng
+              {formatVnd(unitPrice)} x {units} {unitLabel} x {roomNumber} phòng
             </Text>
             <Text style={styles.priceVal}>{formatVnd(totalAmount)}</Text>
           </View>
