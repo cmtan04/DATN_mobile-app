@@ -4,6 +4,7 @@ import {
   TouchableOpacity,
   Text,
   Image,
+  ImageSourcePropType,
   StyleSheet,
   View,
 } from "react-native";
@@ -13,44 +14,42 @@ interface DestinationItem {
   id: string;
   name: string;
   count: string;
-  imageUrl: string;
+  image: ImageSourcePropType;
 }
 
+// Photo authors and licenses: assets/destinations/CREDITS.md
 const DESTINATIONS: DestinationItem[] = [
   {
     id: "dalat",
     name: "Đà Lạt",
     count: "1.240+ chỗ ở",
-    imageUrl:
-      "https://images.unsplash.com/photo-1548171915-e79a380a2a4b?auto=format&fit=crop&w=600&q=80",
+    image: require("@/../assets/destinations/dalat.jpg"),
   },
   {
     id: "danang",
     name: "Đà Nẵng",
     count: "1.450+ chỗ ở",
-    imageUrl:
-      "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=600&q=80",
+    image: {
+      uri: "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=600&q=80",
+    },
   },
   {
     id: "hanoi",
     name: "Hà Nội",
     count: "980+ chỗ ở",
-    imageUrl:
-      "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=600&q=80",
+    image: require("@/../assets/destinations/hanoi.jpg"),
   },
   {
     id: "phuquoc",
     name: "Phú Quốc",
     count: "820+ chỗ ở",
-    imageUrl:
-      "https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=600&q=80",
+    image: require("@/../assets/destinations/phuquoc.jpg"),
   },
   {
     id: "sapa",
     name: "Sapa",
     count: "650+ chỗ ở",
-    imageUrl:
-      "https://images.unsplash.com/photo-1528127269322-539801943592?auto=format&fit=crop&w=600&q=80",
+    image: require("@/../assets/destinations/sapa.jpg"),
   },
 ];
 
@@ -80,7 +79,7 @@ export const DestinationCarousel: React.FC<DestinationCarouselProps> = ({
             style={styles.card}
           >
             <Image
-              source={{ uri: dest.imageUrl }}
+              source={dest.image}
               style={styles.cardImage}
               resizeMode="cover"
             />
