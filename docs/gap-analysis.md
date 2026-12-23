@@ -208,3 +208,14 @@
   - `app.json:24-27` configures `expo-secure-store` and `expo-notifications` without `android.googleServicesFile`, iOS remote-notification capability, or `expo-location`/`expo-image-picker` permission strings.
   - `index.ts:6` calls `LogBox.ignoreAllLogs()`; `src/shared/api/axiosClient.ts:4` hardcodes `BASE_URL = "https://datn-be-0shk.onrender.com"` instead of `process.env.EXPO_PUBLIC_API_URL`; `src/modules/location/types.ts` duplicates/diverges from `src/shared/types/location.ts`.
 - **Required Action**: Add required native permission/FCM config in `app.json` (with approval), read API URL from env, remove `ignoreAllLogs()`, and consolidate duplicated location types.
+
+---
+
+## Update `2026-12-23`: Customer API Sync (`007-customer-api-sync`)
+
+The app now covers the customer APIs added by backend specs 011–015: banks, refund account, no-show answers, public questions, host contact, and the new alert types.
+
+Open gaps:
+
+- Alerts about an answered question or a review reply cannot open the place: the server does not send its id.
+- Push notifications on a phone still need the native Firebase setup in `app.json` (`MOB-24`).
