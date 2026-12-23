@@ -85,6 +85,31 @@ describe("useMarkAllNotificationsRead", () => {
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
+  it("does not let a list that was already loading bring the unread marks back", async () => {
+    const { client, result, resolve } = setup();
+    let finishLoading!: (list: NotificationListResponse) => void;
+    const loading = client
+      .fetchQuery({
+        queryKey: key,
+        queryFn: () =>
+          new Promise<NotificationListResponse>((done) => {
+            finishLoading = done;
+          }),
+      })
+      .catch(() => undefined);
+    await act(async () => {
+      const pending = result.current.mutateAsync();
+      resolve();
+      expect(await pending).toBe(true);
+      finishLoading(before);
+      await loading;
+    });
+    expect(client.getQueryData(key)).toMatchObject({
+      items: [{ id: 1, isRead: true }],
+      unreadCount: 0,
+    });
+  });
+
   it.each([null, {}, { updated: -1 }, { updated: "3" }])(
     "keeps everything unread when the answer is %j",
     async (answer) => {
