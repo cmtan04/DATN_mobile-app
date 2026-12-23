@@ -1,5 +1,6 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
+import { ScrollView } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { LocationDetailScreen } from "./LocationDetailScreen";
 import {
@@ -109,6 +110,49 @@ describe("LocationDetailScreen", () => {
     expect(screen.getByText(/Trần Thị Minh/)).toBeTruthy();
     expect(screen.getByText("4 phòng")).toBeTruthy();
     expect(screen.getByText(/Tối thiểu 2 giờ/)).toBeTruthy();
+  });
+
+  it("prices an hourly-only place per hour and never opens the nightly booking", () => {
+    (useLocationDetailQuery as jest.Mock<any>).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        id: 12,
+        name: "Phòng họp",
+        price: 150000,
+        priceUnit: "VND/giờ",
+        hourlyPrice: 150000,
+        nightlyPrice: null,
+        isActive: true,
+        isLocked: false,
+        owner: { id: 5, fullName: "Chủ", phoneNumber: null },
+        address: null,
+        type: null,
+        media: [],
+        services: [],
+      },
+    });
+    render(
+      <LocationDetailScreen
+        navigation={mockNavigation}
+        route={{
+          key: "LocationDetail",
+          name: "LocationDetail",
+          params: { locationId: 12 },
+        }}
+      />
+    );
+    expect(screen.getByText("Giá mỗi giờ")).toBeTruthy();
+    expect(screen.queryByText("Giá theo đêm")).toBeNull();
+    expect(screen.queryByText(/\/ đêm/)).toBeNull();
+
+    fireEvent(screen.getByTestId("detail-availability"), "layout", {
+      nativeEvent: { layout: { y: 640 } },
+    });
+    fireEvent.press(screen.getByText("Chọn giờ thuê"));
+    const scroll = screen.UNSAFE_getAllByType(ScrollView)[0].instance as any;
+    expect(scroll.scrollTo).toHaveBeenCalledWith({ y: 640 });
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
   });
 
   it("blocks self-booking when owner.id equals authenticated user.id", () => {

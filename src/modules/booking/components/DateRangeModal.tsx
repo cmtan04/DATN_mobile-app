@@ -12,6 +12,7 @@ import {
   addDays,
   calculateNights,
   formatDateDisplay,
+  parseLocalDate,
   toApiDateString,
 } from "../utils/bookingUtils";
 
@@ -19,23 +20,30 @@ interface DateRangeModalProps {
   visible: boolean;
   initialStartDate: string;
   initialEndDate: string;
+  /** Pick one day instead of a stay; the end is then the next day. */
+  singleDay?: boolean;
   onClose: () => void;
   onConfirm: (startDate: string, endDate: string) => void;
 }
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
-export const DateRangeModal: React.FC<DateRangeModalProps> = ({
+/** Mounted on each opening, so it always starts from the current dates. */
+export const DateRangeModal: React.FC<DateRangeModalProps> = (props) =>
+  props.visible ? <DateRangeSheet {...props} /> : null;
+
+const DateRangeSheet: React.FC<DateRangeModalProps> = ({
   visible,
   initialStartDate,
   initialEndDate,
+  singleDay = false,
   onClose,
   onConfirm,
 }) => {
   const todayStr = useMemo(() => toApiDateString(new Date()), []);
   const [viewMonth, setViewMonth] = useState<Date>(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
+    const start = parseLocalDate(initialStartDate);
+    return new Date(start.getFullYear(), start.getMonth(), 1);
   });
   const [startDate, setStartDate] = useState(initialStartDate);
   const [endDate, setEndDate] = useState(initialEndDate);
@@ -60,7 +68,7 @@ export const DateRangeModal: React.FC<DateRangeModalProps> = ({
   const handleSelectDay = (dateStr: string) => {
     if (dateStr < todayStr) return;
 
-    if (!startDate || (startDate && endDate)) {
+    if (singleDay || !startDate || (startDate && endDate)) {
       setStartDate(dateStr);
       setEndDate("");
       return;
@@ -81,7 +89,8 @@ export const DateRangeModal: React.FC<DateRangeModalProps> = ({
 
   const handleApply = () => {
     if (!startDate) return;
-    const finalEnd = endDate || toApiDateString(addDays(new Date(startDate), 1));
+    const finalEnd =
+      (!singleDay && endDate) || toApiDateString(addDays(new Date(startDate), 1));
     onConfirm(startDate, finalEnd);
     onClose();
   };
@@ -91,25 +100,34 @@ export const DateRangeModal: React.FC<DateRangeModalProps> = ({
       <View style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>Chọn ngày nhận & trả phòng</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={10}>
+            <Text style={styles.title}>
+              {singleDay ? "Chọn ngày thuê" : "Chọn ngày nhận & trả phòng"}
+            </Text>
+            <TouchableOpacity
+              testID="date-range-close"
+              accessibilityLabel="Đóng"
+              onPress={onClose}
+              hitSlop={10}
+            >
               <Ionicons name="close" size={24} color={theme.colors.foreground} />
             </TouchableOpacity>
           </View>
 
-          <View style={styles.summaryRow}>
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryLabel}>Nhận phòng</Text>
-              <Text style={styles.summaryValue}>{formatDateDisplay(startDate)}</Text>
+          {!singleDay && (
+            <View style={styles.summaryRow}>
+              <View style={styles.summaryBox}>
+                <Text style={styles.summaryLabel}>Nhận phòng</Text>
+                <Text style={styles.summaryValue}>{formatDateDisplay(startDate)}</Text>
+              </View>
+              <Ionicons name="arrow-forward" size={18} color={theme.colors.mutedForeground} />
+              <View style={styles.summaryBox}>
+                <Text style={styles.summaryLabel}>Trả phòng</Text>
+                <Text style={styles.summaryValue}>
+                  {endDate ? formatDateDisplay(endDate) : "Chọn ngày"}
+                </Text>
+              </View>
             </View>
-            <Ionicons name="arrow-forward" size={18} color={theme.colors.mutedForeground} />
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryLabel}>Trả phòng</Text>
-              <Text style={styles.summaryValue}>
-                {endDate ? formatDateDisplay(endDate) : "Chọn ngày"}
-              </Text>
-            </View>
-          </View>
+          )}
 
           <View style={styles.monthNav}>
             <TouchableOpacity
@@ -152,8 +170,9 @@ export const DateRangeModal: React.FC<DateRangeModalProps> = ({
               }
               const isPast = cell.dateStr < todayStr;
               const isStart = cell.dateStr === startDate;
-              const isEnd = cell.dateStr === endDate;
+              const isEnd = !singleDay && cell.dateStr === endDate;
               const isInRange =
+                !singleDay &&
                 Boolean(startDate && endDate) &&
                 cell.dateStr > startDate &&
                 cell.dateStr < endDate;
@@ -189,7 +208,7 @@ export const DateRangeModal: React.FC<DateRangeModalProps> = ({
             onPress={handleApply}
           >
             <Text style={styles.confirmBtnText}>
-              Xác nhận ({nights} đêm)
+              {singleDay ? "Xác nhận" : `Xác nhận (${nights} đêm)`}
             </Text>
           </TouchableOpacity>
         </View>
