@@ -228,7 +228,9 @@ export const NotificationsScreen: React.FC = () => {
           ) : (
             <Ionicons name="checkmark-done" size={18} color={theme.colors.primary} />
           )}
-          <Text style={styles.olderButtonText}>Đánh dấu tất cả là đã đọc</Text>
+          <Text style={[styles.olderButtonText, styles.markAllText]}>
+            Đánh dấu tất cả là đã đọc
+          </Text>
         </TouchableOpacity>
       )}
       <FlatList
@@ -380,6 +382,9 @@ const styles = StyleSheet.create({
     gap: theme.spacing.xs,
     minHeight: 44,
     paddingHorizontal: theme.spacing.lg,
+  },
+  markAllText: {
+    flexShrink: 1,
   },
   olderButton: {
     alignItems: "center",

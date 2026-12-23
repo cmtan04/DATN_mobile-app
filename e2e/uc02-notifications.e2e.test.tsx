@@ -307,6 +307,10 @@ describe("UC-02 Mobile Notifications Mocked E2E", () => {
     await waitFor(() =>
       expect(tree.getByText("Không thể đánh dấu tất cả là đã đọc. Vui lòng thử lại.")).toBeTruthy()
     );
+    expect(
+      tree.getByTestId("home-notification-badge-text", { includeHiddenElements: true }).props
+        .children
+    ).toBe(String(userAItems.length));
     markAllFails = false;
     fireEvent.press(markAll()!);
     await waitFor(() => expect(Boolean(markAll())).toBe(false));
