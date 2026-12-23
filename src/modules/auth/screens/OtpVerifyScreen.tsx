@@ -211,6 +211,8 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
               </Text>
             ) : (
               <TouchableOpacity
+                accessibilityRole="button"
+                hitSlop={12}
                 onPress={handleResendOtp}
                 disabled={resendOtpMutation.isPending}
                 activeOpacity={0.7}
@@ -235,6 +237,8 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <View style={styles.footer}>
           <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={12}
             style={styles.backButton}
             onPress={() => navigation.goBack()}
             activeOpacity={0.7}

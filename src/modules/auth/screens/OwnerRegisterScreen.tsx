@@ -397,7 +397,11 @@ export const OwnerRegisterScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Đã có tài khoản?</Text>
-          <TouchableOpacity onPress={() => navigation.navigate("SignIn")}>
+          <TouchableOpacity
+            onPress={() => navigation.navigate("SignIn")}
+            accessibilityRole="button"
+            hitSlop={12}
+          >
             <Text style={styles.signInLink}> Đăng nhập</Text>
           </TouchableOpacity>
         </View>
