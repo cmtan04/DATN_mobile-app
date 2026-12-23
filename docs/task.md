@@ -1,7 +1,7 @@
 # Session Handoff Task Checklist — `mobile-app`
 
 - **Updated**: `2026-12-23`
-- **Branch**: `007-customer-api-sync` (off `origin/develop`)
+- **Branch**: `008-availability-calendar` (off `origin/develop`)
 - **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/mocked E2E/live full-stack HTTP E2E verified for `UC-01`–`UC-06`; `axiosClient.ts` reads `EXPO_PUBLIC_API_URL`.
 - **Audit Doc**: [usecase-audit.md](file:///d:/DATN/CODE/mobile-app/docs/usecase-audit.md) (`24 PASS / 0 PARTIAL / 0 MISMATCH / 0 MISSING / 22 N/A`; **100% of 24 Mobile UCs PASS!**)
 - **Gap Doc**: [gap-analysis.md](file:///d:/DATN/CODE/mobile-app/docs/gap-analysis.md)
@@ -59,3 +59,8 @@
   - Import `Alert` from `@/shared/components/AppDialog`, not from `react-native`: same call, drawn in the app style on Android.
   - iOS keeps the system dialog, because it cannot present a second modal over an open sheet and the message would be lost.
   - Verified: typecheck `0`, unit and mocked E2E passed, seen on an Android emulator, also over an open sheet.
+- [x] **Room availability calendar** (`2026-12-23`, branch `008-availability-calendar`; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/008-availability-calendar/spec.md))
+  - The place page shows the free rooms of the next 14 days, of a whole month, and of each hour from 07:00 to 23:00. Guests tap what is free and the price loads by itself.
+  - One request per day or hour, as on the web; a single request for a range of days was put off.
+  - Verified: typecheck `0`, unit `300/300`, mocked E2E `19/19`, nights and month view seen on an Android emulator with real data. The hour grid was seen with temporary data only: no place in the local database rents by the hour.
+  - Not run: live E2E (`uc03`, `uc05`), waiting for the backend work in progress to finish.

@@ -102,7 +102,7 @@ Với chỗ ở cho thuê theo giờ, khách thấy từng giờ từ 07:00 đ�
 - **SC-001**: Khách chọn được một kỳ còn phòng và có giá trong 2 lần chạm kể từ khi thấy lịch.
 - **SC-002**: 100% ngày hết phòng nhận ra được trước khi chọn, khi số phòng đã tải xong.
 - **SC-003**: Không có trường hợp nào đặt được với kỳ mà máy chủ báo hết phòng.
-- **SC-004**: Mở một trang chi tiết dùng không quá 15 lần hỏi số phòng khi chưa mở lịch tháng.
+- **SC-004**: Mở một trang chi tiết và chọn một kỳ đầu tiên dùng không quá 15 lần hỏi số phòng ở chế độ đêm, 17 lần ở chế độ giờ, khi chưa mở lịch tháng.
 
 ## Assumptions
 
@@ -117,6 +117,7 @@ Với chỗ ở cho thuê theo giờ, khách thấy từng giờ từ 07:00 đ�
 | ID | Type | Content | Decision / Assumption | Status | Source | Impact |
 |---|---|---|---|---|---|---|
 | C-01 | CONFLICT | Web đặt lịch tháng cạnh danh sách ngày; màn điện thoại hẹp | Dải ngày ngang và lịch tháng mở riêng | CONFIRMED | Người dùng duyệt mẫu 2026-12-23 | US1, US2 |
-| C-02 | CONFLICT | Web khóa ngày nằm sau một đêm đã hết; app hiện chọn lại từ ngày vừa chạm | Theo app: ngày vừa chạm thành ngày nhận mới, tránh kẹt lựa chọn | ASSUMED | Lịch hiện có của app | US1 kịch bản 5 |
-| A-01 | GAP | Ngày mai đang được chọn sẵn | Bỏ chọn sẵn, giống web | ASSUMED | Web | US1 kịch bản 1 |
-| A-02 | GAP | Mẫu không có tiền cọc, trang hiện tại có | Giữ tiền cọc 15% thành một dòng nhỏ dưới tổng tiền | ASSUMED | Trang hiện tại | FR-005 |
+| C-02 | CONFLICT | Web khóa ngày nằm sau một đêm đã hết; app hiện chọn lại từ ngày vừa chạm | Theo app: ngày vừa chạm thành ngày nhận mới, tránh kẹt lựa chọn | CONFIRMED | Lịch hiện có của app; người dùng duyệt 2026-12-23 | US1 kịch bản 5 |
+| A-01 | GAP | Ngày mai đang được chọn sẵn | Bỏ chọn sẵn, giống web | CONFIRMED | Web; người dùng duyệt 2026-12-23 | US1 kịch bản 1 |
+| A-02 | GAP | Mẫu không có tiền cọc, trang hiện tại có | Giữ tiền cọc 15% thành một dòng nhỏ dưới tổng tiền | CONFIRMED | Trang hiện tại; người dùng duyệt 2026-12-23 | FR-005 |
+| A-03 | GAP | Lưới giờ có 16 giờ, thuê từ 1 giờ cần 16 lần hỏi nên vượt mức 15 | SC-004 tách mức riêng cho chế độ giờ: 17 lần | ASSUMED | Review độc lập 2026-12-23 | SC-004 |
