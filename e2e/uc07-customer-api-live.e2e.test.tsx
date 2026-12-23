@@ -226,7 +226,7 @@ describeLive("Customer API sync against a real backend", () => {
     screen.unmount();
     showTicket(later);
     expect(await screen.findByText(/^Số điện thoại hiện từ 14:00/, {}, SLOW)).toBeTruthy();
-    expect(screen.queryByText("0901234567")).toBeNull();
+    expect(screen.queryByText(/0901234567/)).toBeNull();
     screen.unmount();
 
     await waitFor(async () => expect(await ticketCache.get(later)).not.toBeNull());
@@ -258,7 +258,7 @@ describeLive("Customer API sync against a real backend", () => {
     expect(refused.getByText("Lý do từ chối: Đơn đã được hoàn trước đó")).toBeTruthy();
     expect(refused.getByText("Zalo hỗ trợ: 0900000000")).toBeTruthy();
 
-    fireEvent.press(card.getByText("Cập nhật tài khoản"));
+    fireEvent.press(card.getByText("Cập nhật tài khoản nhận tiền"));
     await fillAccount();
     fireEvent.press(screen.getByLabelText("Gửi tài khoản nhận tiền"));
     await waitFor(async () => {
@@ -311,7 +311,7 @@ describeLive("Customer API sync against a real backend", () => {
 
     fireEvent.changeText(input, "Phòng có bếp không?");
     fireEvent.press(screen.getByLabelText("Gửi câu hỏi"));
-    expect(await screen.findByText("Đang chờ chủ phòng trả lời", {}, SLOW)).toBeTruthy();
+    expect(await screen.findByText("Đang chờ trả lời", {}, SLOW)).toBeTruthy();
     screen.unmount();
 
     await act(() => useAuthStore.getState().logout());

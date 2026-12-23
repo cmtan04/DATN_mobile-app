@@ -61,7 +61,7 @@ export const RefundAccountModal: React.FC<RefundAccountModalProps> = ({
   };
 
   return (
-    <BookingSheet visible title="Cập nhật tài khoản nhận tiền" onClose={onClose}>
+    <BookingSheet visible title="Tài khoản nhận tiền hoàn" onClose={onClose}>
       {reason ? <Text style={sheetStyles.text}>Lý do: {reason}</Text> : null}
       <RefundAccountFields value={form} onChange={setForm} />
       {error ? (

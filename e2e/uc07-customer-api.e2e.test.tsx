@@ -86,7 +86,7 @@ describe("Customer API sync, offline", () => {
     fireEvent.press(await screen.findByTestId("notification-item-3"));
     const card = await cardOf("SHB-DEMO-503");
     expect(card.getByText("Lý do cần cập nhật: Sai tên chủ tài khoản")).toBeTruthy();
-    fireEvent.press(card.getByText("Cập nhật tài khoản"));
+    fireEvent.press(card.getByText("Cập nhật tài khoản nhận tiền"));
     await fillAccount();
     fireEvent.press(screen.getByLabelText("Gửi tài khoản nhận tiền"));
     await waitFor(async () =>
@@ -131,6 +131,6 @@ describe("Customer API sync, offline", () => {
     fireEvent.changeText(screen.getByLabelText("Nội dung câu hỏi"), "Phòng có bếp không?");
     fireEvent.press(screen.getByLabelText("Gửi câu hỏi"));
     expect(await screen.findByText("Phòng có bếp không?")).toBeTruthy();
-    expect(screen.getByText("Đang chờ chủ phòng trả lời")).toBeTruthy();
+    expect(screen.getByText("Đang chờ trả lời")).toBeTruthy();
   });
 });

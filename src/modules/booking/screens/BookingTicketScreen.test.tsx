@@ -1,7 +1,8 @@
 import React from "react";
-import { Linking } from "react-native";
+import { AppState, Linking } from "react-native";
+import { secureStorage } from "@/shared/services/secureStore";
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { BookingStatus, BookingTicketResponse } from "@/shared/types";
 import { bookingService } from "../services/bookingService";
 import { ticketCache } from "../utils/ticketUtils";
@@ -173,5 +174,80 @@ describe("BookingTicketScreen (UC-05.1)", () => {
     );
     expect(await findByText("22:00 01/05/2030")).toBeTruthy();
     expect(getByText("02:00 02/05/2030")).toBeTruthy();
+  });
+
+  it("hides the number when an open offline ticket passes check-out", async () => {
+    jest.useFakeTimers({ now: Date.parse("2030-05-02T04:00:00.000Z") });
+    try {
+      getTicketMock.mockRejectedValueOnce(new Error("Network Error"));
+      jest.mocked(ticketCache.get).mockResolvedValueOnce({
+        ...mockTicket,
+        endDate: "2030-05-02",
+        owner: { fullName: "Trần Chủ Nhà", phoneNumber: "0911222333" },
+        contactOpensAt: "2030-04-28T07:00:00.000Z",
+      });
+      const view = render(<BookingTicketScreen route={route} navigation={navigation} />);
+      expect(await view.findByLabelText("Gọi chủ phòng 0911222333")).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(61 * 60_000);
+      });
+      expect(view.queryByLabelText("Gọi chủ phòng 0911222333")).toBeNull();
+      expect(view.getByText("Đã hết thời gian liên hệ của đơn này.")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("asks the server again when the app comes back to the front", async () => {
+    getTicketMock.mockResolvedValueOnce({
+      ...mockTicket,
+      owner: { fullName: "Trần Chủ Nhà", phoneNumber: "0911222333" },
+      contactOpensAt: "2020-01-01T00:00:00.000Z",
+    });
+    const view = render(<BookingTicketScreen route={route} navigation={navigation} />);
+    expect(await view.findByLabelText("Gọi chủ phòng 0911222333")).toBeTruthy();
+    getTicketMock.mockRejectedValueOnce({ response: { status: 400, data: {} } });
+    // jest-expo already mocks AppState, so the subscriptions are on record.
+    await act(async () =>
+      jest
+        .mocked(AppState.addEventListener)
+        .mock.calls.forEach(([, listener]) => listener("active"))
+    );
+    expect(view.queryByLabelText("Gọi chủ phòng 0911222333")).toBeNull();
+  });
+
+  it("drops a ticket that was saved after the session was wiped", async () => {
+    let answer!: (ticket: typeof mockTicket) => void;
+    getTicketMock.mockReturnValueOnce(new Promise((done) => (answer = done)) as never);
+    render(<BookingTicketScreen route={route} navigation={navigation} />);
+    await secureStorage.clearAllSessionData();
+    jest.mocked(ticketCache.remove).mockClear();
+    await act(async () => answer(mockTicket));
+    await waitFor(() =>
+      expect(ticketCache.remove).toHaveBeenCalledWith("BK-UC05-MOB")
+    );
+  });
+
+  it("asks for the number when the opening time passes on an open ticket", async () => {
+    jest.useFakeTimers({ now: Date.parse("2030-04-28T06:59:00.000Z") });
+    try {
+      const owner = { fullName: "Trần Chủ Nhà", phoneNumber: null };
+      const contactOpensAt = "2030-04-28T07:00:00.000Z";
+      getTicketMock.mockResolvedValueOnce({ ...mockTicket, owner, contactOpensAt });
+      const view = render(<BookingTicketScreen route={route} navigation={navigation} />);
+      expect(await view.findByText(/^Số điện thoại hiện từ/)).toBeTruthy();
+      getTicketMock.mockResolvedValueOnce({
+        ...mockTicket,
+        owner: { ...owner, phoneNumber: "0911222333" },
+        contactOpensAt,
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(90_000);
+      });
+      expect(await view.findByLabelText("Gọi chủ phòng 0911222333")).toBeTruthy();
+      expect(getTicketMock).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

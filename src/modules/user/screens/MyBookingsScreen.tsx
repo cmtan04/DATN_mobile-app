@@ -25,6 +25,7 @@ import {
 } from "@/shared/types";
 import {
   bookingKeys,
+  forgetRefusedTickets,
   useMyBookings,
 } from "@/modules/booking/hooks/useBookingQueries";
 import {
@@ -279,7 +280,10 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
       );
       if (isStale) resetCancelForm();
       // 400 also covers a booking that was cancelled or marked no-show meanwhile.
-      if (isStale || status === 400) refreshBookings();
+      if (isStale || status === 400) {
+        refreshBookings();
+        void forgetRefusedTickets([cancelTarget.bookingCode]);
+      }
       Alert.alert("Hủy thất bại", message);
     } finally {
       isCancelling.current = false;
@@ -575,7 +579,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
             )}
             {detailBooking.holdExpiresAt && (
               <Text style={styles.detailLine}>
-                Hạn giữ chỗ: {detailBooking.holdExpiresAt}
+                Hạn giữ chỗ: {formatVnDateTime(detailBooking.holdExpiresAt)}
               </Text>
             )}
             <BookingOutcomeNotice

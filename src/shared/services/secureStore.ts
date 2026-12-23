@@ -24,7 +24,12 @@ const listTicketCacheKeys = async (prefix: string): Promise<string[]> => {
   }
 };
 
+let sessionWipes = 0;
+
 export const secureStorage = {
+  /** Changes on every wipe, so slow work can tell that its session is gone. */
+  getSessionMark: (): number => sessionWipes,
+
   async getAccessToken(): Promise<string | null> {
     try {
       return await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
@@ -56,6 +61,7 @@ export const secureStorage = {
   },
 
   async clearAllSessionData(): Promise<void> {
+    sessionWipes += 1;
     const ticketKeys = (
       await Promise.all(TICKET_CACHE_PREFIXES.map(listTicketCacheKeys))
     ).flat();

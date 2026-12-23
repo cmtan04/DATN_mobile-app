@@ -66,22 +66,32 @@ export const computeRemainingSeconds = (
   return Math.max(0, Math.floor((expiredMs - nowMs) / 1000));
 };
 
+const readIndex = async (): Promise<string[]> => {
+  const raw = await SecureStore.getItemAsync(TICKET_INDEX_KEY);
+  return raw ? JSON.parse(raw) : [];
+};
+
+/** Index changes read, then write, so they run one at a time. */
+let lastChange: Promise<void> = Promise.resolve();
+const inOrder = (change: () => Promise<void>): Promise<void> =>
+  // Bỏ qua lỗi cache để không ảnh hưởng luồng hiển thị vé
+  (lastChange = lastChange.then(change).catch(() => undefined));
+
 export const ticketCache = {
+  async savedCodes(): Promise<string[]> {
+    return readIndex().catch(() => []);
+  },
+
   async save(ticket: BookingTicketResponse): Promise<void> {
-    if (!isEligibleSignedTicket(ticket)) {
-      return;
-    }
-    try {
+    if (!isEligibleSignedTicket(ticket)) return;
+    return inOrder(async () => {
       const key = `${TICKET_CACHE_PREFIX}${ticket.bookingCode}`;
       await SecureStore.setItemAsync(key, JSON.stringify(ticket));
 
-      const rawIndex = await SecureStore.getItemAsync(TICKET_INDEX_KEY);
-      const index: string[] = rawIndex ? JSON.parse(rawIndex) : [];
       const nextIndex = [
         ticket.bookingCode,
-        ...index.filter((c) => c !== ticket.bookingCode),
+        ...(await readIndex()).filter((c) => c !== ticket.bookingCode),
       ];
-
       const evicted = nextIndex.slice(MAX_CACHED_TICKETS);
       const kept = nextIndex.slice(0, MAX_CACHED_TICKETS);
       await Promise.all([
@@ -90,23 +100,19 @@ export const ticketCache = {
           SecureStore.deleteItemAsync(`${TICKET_CACHE_PREFIX}${code}`)
         ),
       ]);
-    } catch {
-      // Bỏ qua lỗi cache để không ảnh hưởng luồng hiển thị vé
-    }
+    });
   },
 
-  async remove(bookingCode: string): Promise<void> {
-    try {
-      await SecureStore.deleteItemAsync(`${TICKET_CACHE_PREFIX}${bookingCode}`);
-      const rawIndex = await SecureStore.getItemAsync(TICKET_INDEX_KEY);
-      const index: string[] = rawIndex ? JSON.parse(rawIndex) : [];
-      await SecureStore.setItemAsync(
-        TICKET_INDEX_KEY,
-        JSON.stringify(index.filter((c) => c !== bookingCode))
+  async remove(...bookingCodes: string[]): Promise<void> {
+    return inOrder(async () => {
+      await Promise.all(
+        bookingCodes.map((code) =>
+          SecureStore.deleteItemAsync(`${TICKET_CACHE_PREFIX}${code}`)
+        )
       );
-    } catch {
-      // Bỏ qua lỗi cache để không ảnh hưởng luồng hiển thị vé
-    }
+      const kept = (await readIndex()).filter((c) => !bookingCodes.includes(c));
+      await SecureStore.setItemAsync(TICKET_INDEX_KEY, JSON.stringify(kept));
+    });
   },
 
   async get(bookingCode: string): Promise<BookingTicketResponse | null> {

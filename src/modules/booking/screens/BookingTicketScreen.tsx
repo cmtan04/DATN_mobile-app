@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +16,7 @@ import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { BookingStatus, BookingTicketResponse } from "@/shared/types";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { secureStorage } from "@/shared/services/secureStore";
 import { formatVnDateTime } from "@/shared/utils/vnTime";
 import { TicketHostContact } from "../components/TicketHostContact";
 import { bookingService } from "../services/bookingService";
@@ -37,11 +39,21 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
     setAttempt((prev) => prev + 1);
   }, []);
 
+  // The booking may have ended or been cancelled while the app was in the background.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") handleRetry();
+    });
+    return () => subscription.remove();
+  }, [handleRetry]);
+
   useEffect(() => {
     let mounted = true;
+    const session = secureStorage.getSessionMark();
 
     const loadTicket = async () => {
-      setIsLoading(true);
+      // Keep the QR on screen while the same ticket is checked again.
+      setIsLoading(ticket?.bookingCode !== bookingCode);
       setErrorMsg(null);
       try {
         const fetched = await bookingService.getBookingTicket(bookingCode);
@@ -55,6 +67,9 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
         setTicket(fetched);
         setIsOfflineCache(false);
         await ticketCache.save(fetched);
+        if (secureStorage.getSessionMark() !== session) {
+          await ticketCache.remove(bookingCode);
+        }
         return;
       } catch (err) {
         const status = (err as { response?: { status?: number } })?.response?.status;
@@ -226,7 +241,11 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
           />
         </View>
 
-        <TicketHostContact ticket={ticket} isOffline={isOfflineCache} />
+        <TicketHostContact
+          ticket={ticket}
+          isOffline={isOfflineCache}
+          onOpened={handleRetry}
+        />
 
         <View style={styles.offlineBadge}>
           <Ionicons

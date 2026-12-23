@@ -67,7 +67,7 @@ describe("LocationQuestionsSection", () => {
     expect(await screen.findByText("Có bếp không?")).toBeTruthy();
     expect(screen.getByText("Có, đủ dụng cụ.")).toBeTruthy();
     expect(screen.queryByLabelText("Nội dung câu hỏi")).toBeNull();
-    fireEvent.press(screen.getByText("Đăng nhập để đặt câu hỏi"));
+    fireEvent.press(screen.getByText("Hỏi chủ phòng"));
     expect(onSignIn).toHaveBeenCalledTimes(1);
   });
 
@@ -95,7 +95,7 @@ describe("LocationQuestionsSection", () => {
     submit();
     await waitFor(() => expect(create.mock.calls).toEqual([[12, "Có chỗ đỗ xe?"]]));
     finish();
-    expect(await screen.findByText("Đang chờ chủ phòng trả lời")).toBeTruthy();
+    expect(await screen.findByText("Đang chờ trả lời")).toBeTruthy();
     expect(screen.getByText("Câu hỏi của bạn")).toBeTruthy();
     expect(input().props.value).toBe("");
     expect(list).toHaveBeenCalledTimes(2);
@@ -143,6 +143,6 @@ describe("LocationQuestionsSection", () => {
     renderSection(true);
     expect(await screen.findByText("Có bếp không?")).toBeTruthy();
     expect(screen.queryByLabelText("Nội dung câu hỏi")).toBeNull();
-    expect(screen.queryByText("Đăng nhập để đặt câu hỏi")).toBeNull();
+    expect(screen.queryByText("Hỏi chủ phòng")).toBeNull();
   });
 });

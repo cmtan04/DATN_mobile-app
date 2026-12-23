@@ -91,4 +91,24 @@ describe("ticketCache.remove", () => {
     expect(await ticketCache.get("BK-2")).not.toBeNull();
     expect(getMockSecureStoreSnapshot().ticket_cache_v2_index).toBe('["BK-2"]');
   });
+
+  it("removes several tickets in one go", async () => {
+    for (const bookingCode of ["BK-1", "BK-2", "BK-3"]) {
+      await ticketCache.save(ticket({ bookingCode }));
+    }
+    await ticketCache.remove("BK-1", "BK-3", "BK-UNKNOWN");
+    expect(await ticketCache.get("BK-1")).toBeNull();
+    expect(await ticketCache.get("BK-3")).toBeNull();
+    expect(getMockSecureStoreSnapshot().ticket_cache_v2_index).toBe('["BK-2"]');
+  });
+
+  it("keeps every ticket in the index when saves and removals overlap", async () => {
+    await ticketCache.save(ticket({ bookingCode: "BK-OLD" }));
+    await Promise.all([
+      ticketCache.remove("BK-OLD"),
+      ticketCache.save(ticket({ bookingCode: "BK-NEW" })),
+      ticketCache.save(ticket({ bookingCode: "BK-NEW-2" })),
+    ]);
+    expect((await ticketCache.savedCodes()).sort()).toEqual(["BK-NEW", "BK-NEW-2"]);
+  });
 });
