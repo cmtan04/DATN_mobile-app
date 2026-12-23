@@ -275,6 +275,7 @@ describe("UC-01 Mobile E2E Navigation Journeys", () => {
 
     expect(postSpy).toHaveBeenCalledWith("/auth/logout", {
       refreshToken: "ref-logout",
+      deviceToken: "push-logout",
     });
     expect(getMockSecureStoreSnapshot()).toEqual({});
     expect(qc.getQueryData(["bookings", "list"])).toBeUndefined();

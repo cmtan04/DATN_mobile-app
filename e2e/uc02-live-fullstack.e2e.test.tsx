@@ -493,6 +493,12 @@ describeLive("mobile-app UC-02 Live Full-Stack HTTP + MySQL E2E", () => {
     });
     expect(getMockSecureStoreSnapshot().accessToken).toBeUndefined();
     expect(getMockSecureStoreSnapshot().fcmPushToken).toBeUndefined();
+    // The server must stop sending User A's notifications to this phone.
+    const [rowsAfterLogout] = await mysqlConn.execute(
+      "SELECT id FROM tb_user_device_token WHERE token = ? AND deletedAt IS NULL",
+      [deviceToken]
+    );
+    expect(rowsAfterLogout).toHaveLength(0);
     expect(qc.getQueryData(["user", "notifications", userAId])).toBeUndefined();
     expect(
       qc

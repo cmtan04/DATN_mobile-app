@@ -28,7 +28,7 @@ describe("US2: authStore logout & session cleanup", () => {
     });
   });
 
-  it("calls POST /auth/logout with refreshToken and wipes SecureStore + ticket cache + queryClient", async () => {
+  it("calls POST /auth/logout with refreshToken and the push token, then wipes SecureStore + ticket cache + queryClient", async () => {
     seedMockSecureStore({
       accessToken: "acc",
       refreshToken: "ref-abc",
@@ -43,7 +43,10 @@ describe("US2: authStore logout & session cleanup", () => {
 
     await useAuthStore.getState().logout();
 
-    expect(postSpy).toHaveBeenCalledWith("/auth/logout", { refreshToken: "ref-abc" });
+    expect(postSpy).toHaveBeenCalledWith("/auth/logout", {
+      refreshToken: "ref-abc",
+      deviceToken: "push-xyz",
+    });
     expect(cleanupSpy).toHaveBeenCalledTimes(1);
 
     const snap = getMockSecureStoreSnapshot();
@@ -54,6 +57,15 @@ describe("US2: authStore logout & session cleanup", () => {
     expect(snap["ticket_cache_BK-101"]).toBeUndefined();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().user).toBeNull();
+  });
+
+  it("leaves out the push token when this phone never registered one", async () => {
+    seedMockSecureStore({ accessToken: "acc", refreshToken: "ref-abc" });
+    const postSpy = jest.spyOn(axiosClient, "post").mockResolvedValueOnce({ data: {} } as never);
+
+    await useAuthStore.getState().logout();
+
+    expect(postSpy.mock.calls[0]?.[1]).toStrictEqual({ refreshToken: "ref-abc" });
   });
 
   it("still clears SecureStore and queryClient when offline or server rejects logout", async () => {
