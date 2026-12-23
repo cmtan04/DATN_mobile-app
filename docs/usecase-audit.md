@@ -32,6 +32,7 @@
 ### `UC-01.2`: Đăng xuất
 - **Status**: `[PASS]`
 - **Main Flow**: `ProfileScreen` confirms logout -> `useAuthStore.logout()` calls `POST /auth/logout` with `{ refreshToken? }`, then executes `secureStorage.clearAllSessionData()` (`accessToken`, `refreshToken`, `fcmPushToken`, `ticket_cache_index`, `ticket_cache_*`) and `logoutCleanupHandler()` (`queryClient.clear()`) unconditionally inside `try/finally`.
+- **Push token** (branch `fix/logout-device-token`): `logout()` also sends the saved FCM token as `deviceToken`, so the server stops sending this account's notifications to the phone.
 - **Alt/Exception Flows**: `3a`, `4a` (offline/401 resilience & `sessionExpiredHandler`): **PASS**.
 - **Verification**: `authStore.test.ts`, `secureStore.test.ts`, `e2e/uc01-account.e2e.test.tsx`.
 
