@@ -46,7 +46,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
   route,
 }) => {
   const { locationId } = route.params;
-  const { user } = useAuthStore();
+  const { user, isAuthenticated } = useAuthStore();
   const [isExpandedDescription, setIsExpandedDescription] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const checkerY = useRef(0);
@@ -84,6 +84,20 @@ export const LocationDetailScreen: React.FC<Props> = ({
 
   const handleBookNow = (prefill?: BookingPrefillParams) => {
     if (isOwner) return;
+    if (!isAuthenticated) {
+      Alert.alert(
+        "Yêu cầu đăng nhập",
+        "Vui lòng đăng nhập để tiến hành đặt phòng.",
+        [
+          { text: "Hủy", style: "cancel" },
+          {
+            text: "Đăng nhập",
+            onPress: () => navigation.navigate("Auth", { screen: "SignIn" }),
+          },
+        ]
+      );
+      return;
+    }
     navigation.navigate("LocationBooking", {
       locationId,
       ...prefill,
@@ -313,7 +327,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
                 </Text>
               </View>
             ) : null}
-            {typeof location.minHours === "number" && location.minHours > 0 ? (
+            {location.hourlyPrice && location.minHours ? (
               <View style={styles.ruleRow}>
                 <Text style={styles.ruleLabel}>Thời gian thuê tối thiểu</Text>
                 <Text style={styles.ruleValue}>
