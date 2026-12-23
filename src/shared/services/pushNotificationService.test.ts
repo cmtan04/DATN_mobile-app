@@ -27,6 +27,7 @@ describe("pushNotificationService UC-02.4", () => {
   beforeEach(() => {
     resetMockSecureStore();
     jest.restoreAllMocks();
+    jest.clearAllMocks();
     Object.defineProperty(Device, "isDevice", { value: true, configurable: true });
     Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
   });
@@ -35,8 +36,30 @@ describe("pushNotificationService UC-02.4", () => {
     Object.defineProperty(Platform, "OS", { value: originalOS, configurable: true });
   });
 
-  it("returns null gracefully on simulators without calling permissions or backend", async () => {
+  it("registers Android emulators, which receive FCM when they have Google Play", async () => {
     Object.defineProperty(Device, "isDevice", { value: false, configurable: true });
+    jest.spyOn(Notifications, "getPermissionsAsync").mockResolvedValue({
+      status: "granted",
+    } as never);
+    jest.spyOn(Notifications, "getDevicePushTokenAsync").mockResolvedValueOnce({
+      data: "emulator-token",
+    } as never);
+    expect(await registerForPushNotificationsAsync()).toBe("emulator-token");
+  });
+
+  it("returns null when the device has no Google Play services", async () => {
+    jest.spyOn(Notifications, "getPermissionsAsync").mockResolvedValue({
+      status: "granted",
+    } as never);
+    jest
+      .spyOn(Notifications, "getDevicePushTokenAsync")
+      .mockRejectedValueOnce(new Error("SERVICE_NOT_AVAILABLE"));
+    expect(await registerForPushNotificationsAsync()).toBeNull();
+  });
+
+  it("returns null gracefully on iOS simulators without calling permissions or backend", async () => {
+    Object.defineProperty(Device, "isDevice", { value: false, configurable: true });
+    Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
     const permSpy = jest.spyOn(Notifications, "getPermissionsAsync");
     const postSpy = jest.spyOn(axiosClient, "post");
 

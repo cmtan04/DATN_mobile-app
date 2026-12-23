@@ -55,12 +55,12 @@ export const ensureAndroidChannel = async (): Promise<void> => {
 
 /**
  * Xin quyền và lấy Native Device Push Token (FCM trên Android / APNs trên iOS).
- * Trả về null an toàn nếu chạy trên simulator, bị từ chối quyền hoặc thiếu cấu hình Firebase.
+ * Trả về null an toàn nếu chạy trên iOS simulator, bị từ chối quyền hoặc thiếu cấu hình Firebase.
  */
 export const registerForPushNotificationsAsync = async (): Promise<
   string | null
 > => {
-  if (!Device.isDevice) {
+  if (!Device.isDevice && Platform.OS !== "android") {
     return null;
   }
 
