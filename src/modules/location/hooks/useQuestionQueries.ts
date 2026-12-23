@@ -1,7 +1,8 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { questionService } from "../services/questionService";
 
-const questionsKey = (locationId: number) => ["location-questions", locationId] as const;
+export const questionsRootKey = ["location-questions"] as const;
+const questionsKey = (locationId: number) => [...questionsRootKey, locationId] as const;
 
 /** The server also returns the caller's own waiting questions, so each user has a cache. */
 export const useLocationQuestions = (locationId: number, userId: number | null) =>

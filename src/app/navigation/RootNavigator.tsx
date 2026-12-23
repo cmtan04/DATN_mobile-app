@@ -9,6 +9,7 @@ import { RootStackParamList } from "./types";
 import { AuthNavigator } from "./AuthNavigator";
 import { MainTabNavigator } from "./MainTabNavigator";
 import { useAuthStore } from "@/shared/stores/authStore";
+import { useNotificationStream } from "@/shared/hooks/useNotificationStream";
 import { usePushNotifications } from "@/shared/hooks/usePushNotifications";
 import { theme } from "@/app/theme";
 
@@ -40,6 +41,7 @@ export const RootNavigator: React.FC = () => {
   const [isNavigationReady, setIsNavigationReady] = useState(false);
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   usePushNotifications(navigationRef, isNavigationReady);
+  useNotificationStream();
 
   if (isLoading) {
     return (
