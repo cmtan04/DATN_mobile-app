@@ -279,16 +279,20 @@ describe("LocationDetailScreen", () => {
     expect(screen.queryByText("Thời gian thuê tối thiểu")).toBeNull();
   });
 
-  it("asks guests to sign in before opening the booking screen", () => {
+  it.each([
+    ["booking", () => screen.getByTestId("detail-book-now-btn")],
+    ["asking the host", () => screen.getByText("Hỏi chủ phòng")],
+  ])("asks guests to sign in before %s", (_action, button) => {
     (useAuthStore as unknown as jest.Mock<any>).mockReturnValue({
       user: null,
       isAuthenticated: false,
     });
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     renderNightlyOnly();
-    fireEvent.press(screen.getByTestId("detail-book-now-btn"));
+    fireEvent.press(button());
 
     expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    expect(alertSpy).toHaveBeenCalledTimes(1);
     const buttons = alertSpy.mock.calls[0][2];
     buttons?.find((b) => b.text === "Đăng nhập")?.onPress?.();
     expect(mockNavigation.navigate).toHaveBeenCalledWith("Auth", {
