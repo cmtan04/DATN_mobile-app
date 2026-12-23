@@ -55,3 +55,7 @@
   - Icon buttons have labels and larger touch areas; disabled choices are readable; terms start unticked; made-up place counts are gone.
   - Verified: typecheck `0`, unit and mocked E2E passed, screens checked on an Android emulator, independent review `0` blockers.
   - Not run: the live E2E files changed here (`uc01`, `uc03`), and iOS.
+- [x] **App-styled dialogs** (`2026-12-23`, branch `feat/app-dialog`)
+  - Import `Alert` from `@/shared/components/AppDialog`, not from `react-native`: same call, drawn in the app style on Android.
+  - iOS keeps the system dialog, because it cannot present a second modal over an open sheet and the message would be lost.
+  - Verified: typecheck `0`, unit and mocked E2E passed, seen on an Android emulator, also over an open sheet.
