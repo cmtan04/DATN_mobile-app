@@ -1,3 +1,11 @@
+import {
+  Bank,
+  BookingStatus,
+  LocationQuestion,
+  NotificationItem,
+  UserBookingItem,
+} from "@/shared/types";
+
 export const MOCK_OTP = "123456";
 
 export const MOCK_MOBILE_USER = {
@@ -136,71 +144,131 @@ export const MOCK_MOBILE_LOCATIONS = [
   },
 ];
 
-export const MOCK_MOBILE_BOOKINGS = [
-  {
-    id: 501,
-    bookingCode: "SHB-20261221-01",
-    locationId: 1,
-    location: {
-      id: 1,
-      name: "The Coastal Teal Suite — Hồ Tây",
-      address: "28 Quảng An, Tây Hồ, Hà Nội",
-      thumbnailUrl: "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800",
-    },
-    bookingType: "NIGHTLY",
-    startDate: "2026-12-23",
-    endDate: "2026-12-24",
-    guestCount: 2,
-    roomNumber: 1,
-    totalAmount: 890000,
-    depositAmount: 133500,
-    status: "CONFIRMED",
-    paymentStatus: "PAID",
-    qrTicketToken: "STH-QR.SHB-20261221-01.MOCKSIG",
-    createdAt: "2026-12-21T07:25:00.000Z",
-  },
-  {
-    id: 502,
-    bookingCode: "SHB-20261215-02",
-    locationId: 2,
-    location: {
-      id: 2,
-      name: "Sơn Trà Breeze Studio — Mỹ Khê",
-      address: "112 Võ Nguyên Giáp, Sơn Trà, Đà Nẵng",
-      thumbnailUrl: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800",
-    },
+export const MOCK_BANKS: Bank[] = [
+  { bin: "970436", name: "Vietcombank" },
+  { bin: "970415", name: "VietinBank" },
+  { bin: "970407", name: "Techcombank" },
+  { bin: "970406", name: "Đông Á Bank" },
+];
+
+/** An instant `days` from now at the given UTC hour, so the demo never goes out of date. */
+const at = (days: number, utcHour: number): string => {
+  const date = new Date(Date.now() + days * 86_400_000);
+  date.setUTCHours(utcHour, 0, 0, 0);
+  return date.toISOString();
+};
+const day = (days: number) => at(days, 0).slice(0, 10);
+
+const summaryOf = (location: (typeof MOCK_MOBILE_LOCATIONS)[number]) => ({
+  id: location.id,
+  name: location.name,
+  price: location.price,
+  priceUnit: location.priceUnit,
+  area: location.area,
+  address: location.address.fullAddress,
+  thumbnailUrl: location.thumbnailMedia.url,
+});
+
+const makeBooking = (
+  id: number,
+  locationIndex: number,
+  over: Partial<UserBookingItem>
+): UserBookingItem => ({
+  id,
+  bookingCode: `SHB-DEMO-${id}`,
+  bookingType: "NIGHTLY",
+  // Always more than 24 hours away, so cancelling still refunds part of the deposit.
+  startDate: day(2),
+  endDate: day(3),
+  roomNumber: 1,
+  status: BookingStatus.CONFIRMED,
+  totalAmount: 890000,
+  depositAmount: 133500,
+  currency: "VND",
+  paymentStatus: 1,
+  createdAt: at(-2, 7),
+  location: summaryOf(MOCK_MOBILE_LOCATIONS[locationIndex]),
+  ...over,
+});
+
+export const MOCK_MOBILE_BOOKINGS: UserBookingItem[] = [
+  makeBooking(501, 0, {}),
+  makeBooking(503, 2, {
+    status: BookingStatus.CANCELLED,
+    paymentStatus: 5,
+    refundStatus: "NEEDS_BANK_INFO",
+    refundAmount: 133500,
+    refundBankUpdateReason: "Sai tên chủ tài khoản",
+  }),
+  makeBooking(504, 1, {
+    startDate: day(-1),
+    endDate: day(0),
+    status: BookingStatus.NO_SHOW,
+    noShowState: "WAITING_GUEST",
+    guestDeadline: at(1, 5),
+    canClaimArrival: true,
+  }),
+  makeBooking(502, 1, {
     bookingType: "HOURLY",
-    startDate: "2026-12-15",
-    endDate: "2026-12-15",
-    guestCount: 2,
-    roomNumber: 1,
+    startDate: day(-8),
+    endDate: day(-8),
+    startTime: at(-8, 7),
+    endTime: at(-8, 10),
+    status: BookingStatus.COMPLETED,
     totalAmount: 540000,
     depositAmount: 81000,
-    status: "COMPLETED",
-    paymentStatus: "PAID",
-    createdAt: "2026-12-14T10:15:00.000Z",
+  }),
+];
+
+export const MOCK_MOBILE_QUESTIONS: LocationQuestion[] = [
+  {
+    id: 1,
+    content: "Chỗ ở có chỗ đỗ ô tô không?",
+    answer: "Có, bãi đỗ miễn phí ngay trước nhà.",
+    answeredAt: at(-1, 3),
+    createdAt: at(-2, 3),
+    isMine: false,
+    asker: { fullName: "Lê Hoàng Nam", avatarUrl: null },
   },
 ];
 
-export const MOCK_MOBILE_NOTIFICATIONS = [
-  {
-    id: 1,
-    userId: 101,
-    type: "BOOKING_CONFIRMED",
-    title: "Xác nhận đặt phòng thành công",
-    message: "Đơn SHB-20261221-01 đã sẵn sàng vé QR ngoại tuyến.",
-    isRead: false,
-    createdAt: "2026-12-21T07:30:00.000Z",
-  },
-  {
-    id: 2,
-    userId: 101,
-    type: "PAYMENT_SUCCEEDED",
-    title: "Thanh toán VietQR hoàn tất",
-    message: "Giao dịch cọc 133.500đ qua PayOS đã được xác nhận.",
-    isRead: true,
-    createdAt: "2026-12-21T07:28:00.000Z",
-  },
+const makeNotification = (
+  id: number,
+  type: string,
+  title: string,
+  message: string,
+  isRead = false
+): NotificationItem => ({
+  id,
+  userId: 101,
+  type,
+  title,
+  message,
+  isRead,
+  createdAt: at(-1, 7),
+  updatedAt: at(-1, 7),
+});
+
+export const MOCK_MOBILE_NOTIFICATIONS: NotificationItem[] = [
+  makeNotification(
+    3,
+    "REFUND_BANK_INFO_REQUIRED",
+    "Cần cập nhật tài khoản nhận tiền",
+    "Đơn SHB-DEMO-503 cần tài khoản nhận tiền đúng tên chủ tài khoản."
+  ),
+  makeNotification(
+    1,
+    "BOOKING_NO_SHOW",
+    "Bạn bị ghi nhận không đến",
+    "Đơn SHB-DEMO-504 đang chờ phản hồi của bạn."
+  ),
+  makeNotification(
+    2,
+    "PAYMENT_SUCCEEDED",
+    "Thanh toán VietQR hoàn tất",
+    "Giao dịch cọc 133.500đ qua PayOS đã được xác nhận.",
+    true
+  ),
 ];
 
 export const MOCK_MOBILE_REVIEWS = [

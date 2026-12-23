@@ -1,9 +1,12 @@
 import { AxiosAdapter, AxiosError, AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import { BookingStatus, BookingTicketResponse, UserBookingItem } from "@/shared/types";
 import {
+  MOCK_BANKS,
   MOCK_MOBILE_BOOKINGS,
   MOCK_MOBILE_LOCATIONS,
   MOCK_MOBILE_LOCATION_TYPES,
   MOCK_MOBILE_NOTIFICATIONS,
+  MOCK_MOBILE_QUESTIONS,
   MOCK_MOBILE_REVIEWS,
   MOCK_MOBILE_SERVICES,
   MOCK_MOBILE_USER,
@@ -13,6 +16,7 @@ import {
 let favIds = MOCK_MOBILE_LOCATIONS.filter((l) => l.isFavourite).map((l) => l.id);
 let bookings = [...MOCK_MOBILE_BOOKINGS];
 let reviews = [...MOCK_MOBILE_REVIEWS];
+let questions = [...MOCK_MOBILE_QUESTIONS];
 let notifications = [...MOCK_MOBILE_NOTIFICATIONS];
 const reports: Array<{ id: number; reviewId: number; reason: string; note?: string }> = [];
 
@@ -20,6 +24,7 @@ export const resetMobileMockData = () => {
   favIds = MOCK_MOBILE_LOCATIONS.filter((l) => l.isFavourite).map((l) => l.id);
   bookings = [...MOCK_MOBILE_BOOKINGS];
   reviews = [...MOCK_MOBILE_REVIEWS];
+  questions = [...MOCK_MOBILE_QUESTIONS];
   notifications = [...MOCK_MOBILE_NOTIFICATIONS];
   reports.length = 0;
 };
@@ -62,6 +67,19 @@ const fail = (config: InternalAxiosRequestConfig, status: number, message: strin
     headers: {},
     config,
   });
+
+/** Applies a change to one booking, or fails like the server when it no longer fits. */
+const changeBooking = (
+  config: InternalAxiosRequestConfig,
+  code: string,
+  allowed: (booking: UserBookingItem) => boolean,
+  change: Partial<UserBookingItem>
+) => {
+  const found = bookings.find((b) => b.bookingCode === code);
+  if (!found) throw fail(config, 404, "Không tìm thấy đơn đặt phòng.");
+  if (!allowed(found)) throw fail(config, 409, "Đơn đã được xử lý.");
+  bookings = bookings.map((b) => (b === found ? { ...b, ...change } : b));
+};
 
 export const mobileMockAdapter: AxiosAdapter = async (config) => {
   const method = (config.method || "get").toLowerCase();
@@ -147,29 +165,54 @@ export const mobileMockAdapter: AxiosAdapter = async (config) => {
     return ok(config, { availableRooms: 3, maxQuantity: 5 });
   }
   if (method === "get" && path === "/booking/me") {
-    return ok(config, { data: bookings, items: bookings });
+    const params = (config.params ?? {}) as { status?: number; search?: string };
+    const search = (params.search ?? "").toLowerCase();
+    const data = bookings.filter(
+      (b) =>
+        (params.status === undefined || b.status === params.status) &&
+        `${b.bookingCode} ${b.location.name}`.toLowerCase().includes(search)
+    );
+    const count = (status: number) => bookings.filter((b) => b.status === status).length;
+    return ok(config, {
+      data,
+      meta: { page: 1, limit: 20, total: data.length, totalPages: 1 },
+      summary: {
+        allCount: bookings.length,
+        confirmedCount: count(BookingStatus.CONFIRMED),
+        completedCount: count(BookingStatus.COMPLETED),
+        cancelledCount: count(BookingStatus.CANCELLED),
+        noShowCount: count(BookingStatus.NO_SHOW),
+      },
+    });
   }
   if (method === "post" && path === "/booking") {
     const code = `SHB-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(10 + Math.random() * 89)}`;
-    const newBooking = {
+    const location =
+      MOCK_MOBILE_LOCATIONS.find((l) => l.id === Number(body.locationId)) ??
+      MOCK_MOBILE_LOCATIONS[0];
+    const today = new Date().toISOString().slice(0, 10);
+    const newBooking: UserBookingItem = {
+      ...MOCK_MOBILE_BOOKINGS[0],
       id: Date.now(),
       bookingCode: code,
-      locationId: Number(body.locationId || 1),
       location: {
-        id: 1,
-        name: MOCK_MOBILE_LOCATIONS[0].name,
-        address: MOCK_MOBILE_LOCATIONS[0].address.fullAddress,
-        thumbnailUrl: MOCK_MOBILE_LOCATIONS[0].thumbnailMedia.url,
+        id: location.id,
+        name: location.name,
+        price: location.price,
+        priceUnit: location.priceUnit,
+        area: location.area,
+        address: location.address.fullAddress,
+        thumbnailUrl: location.thumbnailMedia.url,
       },
-      bookingType: String(body.bookingType || "NIGHTLY"),
-      startDate: String(body.startDate || "2026-12-23"),
-      endDate: String(body.endDate || "2026-12-24"),
-      guestCount: Number(body.guestCount || 2),
-      roomNumber: Number(body.quantity || 1),
-      totalAmount: 890000,
-      depositAmount: 133500,
-      status: "CREATED",
-      paymentStatus: "UNPAID",
+      bookingType: body.bookingType === "HOURLY" ? "HOURLY" : "NIGHTLY",
+      startDate: String(body.startDate || today),
+      endDate: String(body.endDate || today),
+      startTime: body.startTime ? String(body.startTime) : null,
+      endTime: body.endTime ? String(body.endTime) : null,
+      roomNumber: Number(body.roomNumber || body.quantity || 1),
+      status: BookingStatus.CREATED,
+      paymentStatus: 0,
+      holdExpiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
       createdAt: new Date().toISOString(),
     };
     bookings = [newBooking, ...bookings];
@@ -177,11 +220,29 @@ export const mobileMockAdapter: AxiosAdapter = async (config) => {
   }
   const ticketMatch = path.match(/^\/booking\/([^/]+)\/ticket$/);
   if (method === "get" && ticketMatch) {
-    return ok(config, {
-      bookingCode: ticketMatch[1],
-      qrToken: `STH-QR.${ticketMatch[1]}.MOCKSIG`,
-      status: "CONFIRMED",
-    });
+    const found = bookings.find((b) => b.bookingCode === decodeURIComponent(ticketMatch[1]));
+    if (!found) throw fail(config, 404, "Không tìm thấy đơn đặt phòng.");
+    const ticket: BookingTicketResponse = {
+      bookingId: found.id,
+      bookingCode: found.bookingCode,
+      qrTicketToken: `STH1.${found.bookingCode}.MOCKSIG`,
+      status: found.status,
+      bookingType: found.bookingType ?? "NIGHTLY",
+      startDate: found.startDate,
+      endDate: found.endDate,
+      startTime: found.startTime ?? null,
+      endTime: found.endTime ?? null,
+      roomNumber: found.roomNumber,
+      totalAmount: found.totalAmount,
+      depositAmount: found.depositAmount ?? 0,
+      checkedInAt: null,
+      checkedOutAt: null,
+      location: found.location,
+      guest: { ...MOCK_MOBILE_USER },
+      owner: { fullName: "Trần Quốc Bảo", phoneNumber: "0987654321" },
+      contactOpensAt: new Date(Date.now() - 3_600_000).toISOString(),
+    };
+    return ok(config, ticket);
   }
 
   if (method === "post" && path === "/transactions/checkout") {
@@ -194,7 +255,56 @@ export const mobileMockAdapter: AxiosAdapter = async (config) => {
     });
   }
   if (method === "post" && path === "/transactions/cancel-booking") {
+    changeBooking(
+      config,
+      String(body.bookingCode),
+      (b) => b.status < BookingStatus.CANCELLED,
+      {
+        status: BookingStatus.CANCELLED,
+        ...(body.bankBin ? { paymentStatus: 5, refundStatus: "PENDING" } : {}),
+      }
+    );
     return ok(config, { message: "Đã hủy đơn (Mock)." });
+  }
+  if (method === "get" && path === "/banks") {
+    return ok(config, MOCK_BANKS);
+  }
+  if (method === "put" && path === "/transactions/refund-account") {
+    changeBooking(
+      config,
+      String(body.bookingCode),
+      (b) => b.refundStatus === "NEEDS_BANK_INFO",
+      { refundStatus: "PENDING", refundBankUpdateReason: null }
+    );
+    return ok(config, { bookingCode: body.bookingCode, refundStatus: "PENDING" });
+  }
+  const claimMatch = path.match(/^\/booking\/([^/]+)\/arrival-claim$/);
+  if (method === "post" && claimMatch) {
+    const bookingCode = decodeURIComponent(claimMatch[1]);
+    changeBooking(config, bookingCode, (b) => Boolean(b.canClaimArrival), {
+      noShowState: "DISPUTED",
+      canClaimArrival: false,
+    });
+    return ok(config, { bookingCode, status: 6, noShowState: "DISPUTED" });
+  }
+  if (method === "get" && path.startsWith("/location-questions/location/")) {
+    return ok(config, {
+      data: questions,
+      meta: { page: 1, limit: 10, total: questions.length, totalPages: 1 },
+    });
+  }
+  if (method === "post" && path === "/location-questions") {
+    const question = {
+      id: Date.now(),
+      content: String(body.content),
+      answer: null,
+      answeredAt: null,
+      createdAt: new Date().toISOString(),
+      isMine: true,
+      asker: { fullName: MOCK_MOBILE_USER.fullName, avatarUrl: null },
+    };
+    questions = [question, ...questions];
+    return ok(config, question, 201);
   }
 
   if (method === "get" && path.startsWith("/location-reviews/location/")) {
