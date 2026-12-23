@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { AccessibilityInfo, View, Text } from "react-native";
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import { render, fireEvent, waitFor, act } from "@testing-library/react-native";
 import { NavigationContainer } from "@react-navigation/native";
@@ -430,6 +430,102 @@ describe("NotificationsScreen destinations", () => {
       await waitFor(() => expect(tree.getByTestId("notifications-error-banner")).toBeTruthy());
       expect(shown(tree)).toBe(100);
       expect(tree.getByText("Xem thông báo cũ hơn")).toBeTruthy();
+    });
+  });
+
+  describe("mark all as read", () => {
+    const LABEL = "Đánh dấu tất cả là đã đọc";
+    const FAILED = "Không thể đánh dấu tất cả là đã đọc. Vui lòng thử lại.";
+    const button = (tree: ReturnType<typeof renderNotifications>) =>
+      tree.queryByRole("button", { name: LABEL });
+    const respond = (isRead: boolean, unreadCount: number) =>
+      jest.spyOn(axiosClient, "get").mockResolvedValue({
+        data: { items: [makeNotification({ id: 41, isRead })], unreadCount },
+      } as never);
+    const holdPatch = () => {
+      const settle: { resolve: () => void; reject: () => void }[] = [];
+      const patch = jest.spyOn(axiosClient, "patch").mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            settle.push({
+              resolve: () => resolve({ data: { updated: 3 } } as never),
+              reject: () => reject(new Error("Cannot PATCH /notifications/read-all")),
+            });
+          }) as never
+      );
+      return { patch, settle };
+    };
+
+    it("goes by the server's count, sends once for two taps, and says when done", async () => {
+      const announce = jest
+        .spyOn(AccessibilityInfo, "announceForAccessibility")
+        .mockImplementation(() => undefined);
+      // Everything loaded is read, so what is unread is further down.
+      respond(true, 3);
+      const { patch, settle } = holdPatch();
+      const tree = renderNotifications(createTestQueryClient());
+      await waitFor(() => expect(button(tree)).toBeTruthy());
+
+      fireEvent.press(button(tree)!);
+      fireEvent.press(button(tree)!);
+      await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+      expect(button(tree)!.props.accessibilityState).toMatchObject({ busy: true });
+
+      respond(true, 0);
+      await act(async () => settle[0].resolve());
+      await waitFor(() => expect(Boolean(button(tree))).toBe(false));
+      expect(announce).toHaveBeenCalledWith("Đã đánh dấu tất cả là đã đọc");
+      expect(patch).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not there when nothing is unread", async () => {
+      respond(true, 0);
+      const tree = renderNotifications(createTestQueryClient());
+      await waitFor(() => expect(tree.getByTestId("notification-item-41")).toBeTruthy());
+      expect(Boolean(button(tree))).toBe(false);
+    });
+
+    it("says it failed in its own words, keeps the notices unread, and can try again", async () => {
+      respond(false, 1);
+      const { patch, settle } = holdPatch();
+      const tree = renderNotifications(createTestQueryClient());
+      await waitFor(() => expect(button(tree)).toBeTruthy());
+      fireEvent.press(button(tree)!);
+      await waitFor(() => expect(settle).toHaveLength(1));
+      await act(async () => settle[0].reject());
+
+      await waitFor(() => expect(tree.getByText(FAILED)).toBeTruthy());
+      expect(tree.getByTestId("notification-unread-dot-41")).toBeTruthy();
+      fireEvent.press(button(tree)!);
+      await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+      expect(tree.queryByText(FAILED)).toBeNull();
+    });
+
+    it("lets a new session start at once and hides the old one's failure", async () => {
+      respond(false, 1);
+      const { patch, settle } = holdPatch();
+      const qc = createTestQueryClient();
+      const tree = renderNotifications(qc);
+      await waitFor(() => expect(button(tree)).toBeTruthy());
+      fireEvent.press(button(tree)!);
+      await waitFor(() => expect(settle).toHaveLength(1));
+
+      const { user } = useAuthStore.getState();
+      act(() => {
+        qc.clear();
+        useAuthStore.setState({ user: null, isAuthenticated: false });
+      });
+      act(() => useAuthStore.setState({ user, isAuthenticated: true }));
+      await waitFor(() => expect(button(tree)).toBeTruthy());
+      fireEvent.press(button(tree)!);
+      await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+
+      await act(async () => settle[0].reject());
+      expect(tree.queryByText(FAILED)).toBeNull();
+      // Still waiting for its own request.
+      expect(button(tree)!.props.accessibilityState).toMatchObject({ busy: true });
+      await act(async () => settle[1].reject());
+      await waitFor(() => expect(tree.getByText(FAILED)).toBeTruthy());
     });
   });
 });

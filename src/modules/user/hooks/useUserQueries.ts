@@ -111,6 +111,57 @@ export const useNotifications = (enabled = true) => {
   };
 };
 
+/** Resolves to false when the session changed meanwhile; there is nothing to show then. */
+export const useMarkAllNotificationsRead = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<boolean> => {
+      const scope = {
+        queryKey: userKeys.notifications(useAuthStore.getState().user?.id),
+        exact: true,
+      };
+      const cache = queryClient.getQueryCache();
+      const activeQuery = cache.find(scope);
+      if (!activeQuery) return false;
+      // Logout clears the cache, even when the same account signs in again.
+      const isCurrent = () => cache.find(scope) === activeQuery;
+      const listed = new Set(
+        queryClient
+          .getQueryData<NotificationListResponse>(scope.queryKey)
+          ?.items.map(({ id }) => id)
+      );
+
+      try {
+        const result = await userService.markAllNotificationsRead();
+        if (!isCurrent()) return false;
+        if (!Number.isSafeInteger(result?.updated) || result.updated < 0) {
+          throw new Error("Invalid mark all confirmation");
+        }
+
+        await queryClient.cancelQueries(scope);
+        if (!isCurrent()) return false;
+        queryClient.setQueryData<NotificationListResponse>(scope.queryKey, (current) => {
+          if (!current) return current;
+          // One that arrived meanwhile may be newer than the server's update.
+          const items = current.items.map((item) =>
+            listed.has(item.id) ? { ...item, isRead: true } : item
+          );
+          return {
+            ...current,
+            items,
+            unreadCount: items.filter(({ isRead }) => !isRead).length,
+          };
+        });
+        void queryClient.invalidateQueries(scope);
+        return true;
+      } catch (error) {
+        if (!isCurrent()) return false;
+        throw error;
+      }
+    },
+  });
+};
+
 export const useMarkNotificationRead = () => {
   const queryClient = useQueryClient();
   return useMutation({
