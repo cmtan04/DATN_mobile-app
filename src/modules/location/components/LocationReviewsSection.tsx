@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  KeyboardAvoidingView,
   ActivityIndicator,
   Alert,
   Modal,
@@ -198,7 +199,7 @@ export const LocationReviewsSection: React.FC<LocationReviewsSectionProps> = ({
         animationType="fade"
         onRequestClose={() => setReportTarget(null)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView style={styles.modalBackdrop} behavior="padding">
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Báo cáo đánh giá vi phạm</Text>
             <TextInput
@@ -228,7 +229,7 @@ export const LocationReviewsSection: React.FC<LocationReviewsSectionProps> = ({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -364,7 +365,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "center",
-    padding: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.lg,
   },
   modalCard: {
     backgroundColor: theme.colors.surface,

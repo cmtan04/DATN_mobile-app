@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -216,7 +214,7 @@ export const OwnerRegisterScreen: React.FC<Props> = ({ navigation }) => {
   if (submittedResult) {
     return (
       <ScrollView
-        style={styles.keyboardContainer}
+        style={styles.container}
         contentContainerStyle={styles.resultContainer}
       >
         <View style={styles.resultCard}>
@@ -243,10 +241,7 @@ export const OwnerRegisterScreen: React.FC<Props> = ({ navigation }) => {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.keyboardContainer}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <View style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
         keyboardShouldPersistTaps="handled"
@@ -407,12 +402,12 @@ export const OwnerRegisterScreen: React.FC<Props> = ({ navigation }) => {
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  keyboardContainer: {
+  container: {
     flex: 1,
     backgroundColor: theme.colors.background,
   },

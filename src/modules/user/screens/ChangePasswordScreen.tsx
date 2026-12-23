@@ -68,6 +68,7 @@ export const ChangePasswordScreen: React.FC<Props> = ({ navigation }) => {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.card}>
         <Text style={styles.label}>Mật khẩu hiện tại</Text>

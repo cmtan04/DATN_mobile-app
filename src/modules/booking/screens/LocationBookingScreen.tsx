@@ -217,7 +217,10 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Location Summary */}
         <View style={styles.card}>
           <View style={styles.locationRow}>
