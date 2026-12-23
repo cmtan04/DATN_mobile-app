@@ -144,3 +144,29 @@ describe("HomeScreen UC-02.1 notification bell & unread badge", () => {
     await waitFor(() => expect(tree.getByText("99+")).toBeTruthy());
   });
 });
+
+describe("HomeScreen suggestions", () => {
+  it("says so when places cannot be loaded, and loads them on retry", async () => {
+    jest.restoreAllMocks();
+    act(() => {
+      useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: false });
+    });
+    let isDown = true;
+    jest.spyOn(axiosClient, "get").mockImplementation(async (url) => {
+      if (isDown) throw new Error("Network Error");
+      if (url === "/locations/location-types") {
+        return { data: [{ id: 1, name: "Homestay" }] } as never;
+      }
+      return { data: { data: [] } } as never;
+    });
+
+    const tree = renderHome(createTestQueryClient());
+    const retry = await tree.findByText("Thử lại");
+    expect(tree.getByText("Không tải được gợi ý chỗ ở.")).toBeTruthy();
+    isDown = false;
+    fireEvent.press(retry);
+
+    expect(await tree.findByText("Chưa có chỗ ở nào để gợi ý.")).toBeTruthy();
+    expect(await tree.findByText("Homestay")).toBeTruthy();
+  });
+});

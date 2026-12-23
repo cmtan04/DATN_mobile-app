@@ -41,18 +41,24 @@ export const HomeScreen: React.FC = () => {
   const {
     data: categories = [],
     isLoading: isCategoriesLoading,
+    refetch: refetchCategories,
   } = useLocationTypesQuery();
 
   const {
     data: locationsResponse,
     isLoading: isLocationsLoading,
-    refetch,
+    refetch: refetchLocations,
     isRefetching,
   } = useLocationsQuery({
     limit: 6,
     sortBy: "averageRating",
     sortOrder: "DESC",
   });
+
+  const refetch = () => {
+    void refetchCategories();
+    void refetchLocations();
+  };
 
   const { toggleFavorite } = useFavoriteAction();
 
@@ -181,10 +187,27 @@ export const HomeScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {isLocationsLoading ? (
+        {isLocationsLoading || (isRefetching && !locationsResponse) ? (
           <View style={styles.loadingWrapper}>
             <ActivityIndicator size="small" color={theme.colors.primary} />
             <Text style={styles.loadingText}>Đang tải gợi ý chỗ ở...</Text>
+          </View>
+        ) : recommendedLocations.length === 0 ? (
+          <View style={styles.loadingWrapper}>
+            <Text style={styles.loadingText}>
+              {locationsResponse
+                ? "Chưa có chỗ ở nào để gợi ý."
+                : "Không tải được gợi ý chỗ ở."}
+            </Text>
+            {!locationsResponse && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={refetch}
+                style={styles.retryButton}
+              >
+                <Text style={styles.seeAllText}>Thử lại</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           <View style={styles.gridContainer}>
@@ -318,6 +341,11 @@ const styles = StyleSheet.create({
   loadingWrapper: {
     paddingVertical: theme.spacing.xxl,
     alignItems: "center",
+  },
+  retryButton: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: theme.spacing.lg,
   },
   loadingText: {
     marginTop: 8,
