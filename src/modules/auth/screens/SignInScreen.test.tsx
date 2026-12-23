@@ -12,11 +12,11 @@ import { useAuthStore } from "@/shared/stores/authStore";
 import { ADMIN_PORTAL_BLOCKED_MESSAGE } from "@/shared/utils/authValidation";
 import { SignInScreen } from "./SignInScreen";
 
+const appNavigation = { canGoBack: () => true, goBack: jest.fn() };
 const createTestNavigation = () =>
   ({
     navigate: jest.fn(),
-    canGoBack: jest.fn(() => true),
-    goBack: jest.fn(),
+    getParent: () => appNavigation,
     setParams: jest.fn(),
   }) as unknown as React.ComponentProps<typeof SignInScreen>["navigation"];
 
@@ -66,7 +66,7 @@ describe("US1: SignInScreen & authStore client scope", () => {
       },
     } as never);
 
-    const { getByPlaceholderText, getByText, navigation } = renderSignIn({
+    const { getByPlaceholderText, getByText } = renderSignIn({
       email: "khach@example.com",
     });
 
@@ -85,7 +85,7 @@ describe("US1: SignInScreen & authStore client scope", () => {
     });
     expect(getSpy).toHaveBeenCalledWith("/users/me");
     expect(useAuthStore.getState().user?.email).toBe("khach@example.com");
-    expect(navigation.goBack).toHaveBeenCalled();
+    expect(appNavigation.goBack).toHaveBeenCalled();
   });
 
   it("rejects Admin (userRole === 0) on login and wipes temporary tokens", async () => {
