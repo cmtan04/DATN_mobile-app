@@ -76,3 +76,6 @@
   - In the list; an answered question also from its push message (the backend sends no push for a review reply). The place opens as a new screen, so its answers and reviews are current.
   - A review reply needs the `be-datn` branch `fix/review-reply-location`, which sends `locationId` with it. Older notifications without it stay on the list.
   - Verified: typecheck `0`, unit and mocked E2E `343/343`, live `uc07` `7/7`, independent review `0` blockers. Not tapped on an emulator.
+- [x] **Mark all notifications as read** (`2026-12-24`, spec [009-mark-all-read](../specs/009-mark-all-read/spec.md); needs `be-datn` spec 020, release that first)
+  - One button above the list, for older pages too. The badge on Home follows.
+  - Verified: typecheck `0`, unit `337/337`, mocked E2E `19/19`, live `uc02` `2/2` with 130 notifications on a temporary schema. Not seen on a device.

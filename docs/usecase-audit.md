@@ -84,6 +84,7 @@
 - **Main Flow**: `NotificationsScreen.handlePressItem` guards against already-read (`item.isRead`) and in-flight taps (`pendingIdsRef` + `pendingIds`), preventing duplicate `PATCH /notifications/:id/read` calls; `useMarkNotificationRead` captures `activeUserId`, guards against logout/account switch, updates `isRead: true` & clamps `unreadCount` (`Math.max(0, unreadCount - 1)`) only in `onSuccess`, and invalidates `userKeys.notifications(activeUserId)`.
 - **Alt/Exception Flows**: `2a` (`403`/`404` & `400`/network): **PASS** — keeps unread state, displays dismissible inline error banner via `extractApiErrorMessage`, and triggers `userKeys.notifications(activeUserId)` resync on `403`/`404`.
 - **Verification**: `NotificationsScreen.test.tsx`, `e2e/uc02-notifications.e2e.test.tsx`, and `e2e/uc02-live-fullstack.e2e.test.tsx`.
+- **Mark all** (`2026-12-24`, spec 009): "Đánh dấu tất cả là đã đọc" above the list marks everything on the web and app side in one request, older pages too. It shows while the server counts unread ones; on an error the banner says so and nothing changes.
 
 ### `UC-02.3`: Nhận thông báo thời gian thực (SSE Web Stream)
 - **Status**: `[PASS]` (added to mobile on `2026-12-23`; needs no Firebase, so it also works in Expo Go)

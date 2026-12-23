@@ -80,7 +80,7 @@ Khi mất mạng hoặc hệ thống lỗi, người dùng biết thao tác chư
 
 | ID | Type | Content | Decision / Assumption | Status | Source | Impact |
 |---|---|---|---|---|---|---|
-| A-01 | GAP | Vị trí nút | Hàng riêng phía trên danh sách, không cuộn theo danh sách; vùng chạm cao ít nhất 44. | ASSUMED | Chờ duyệt Gate 2 | FR-001 |
-| A-02 | GAP | Hết thông báo chưa đọc thì sao | Ẩn nút, không để nút mờ | ASSUMED | Chờ duyệt Gate 2 | FR-001 |
-| A-03 | GAP | Có báo thành công không | Không hiện thông báo nổi; dấu chưa đọc và nút tự mất, trình đọc màn hình vẫn được báo | ASSUMED | Chờ duyệt Gate 2 | US1, FR-007 |
-| A-04 | GAP | Đăng xuất A rồi đăng nhập B ngay khi yêu cầu của A đang chờ làm mới phiên: yêu cầu có thể được gửi lại bằng phiên của B | Chấp nhận: hiếm gặp, chỉ mất dấu chưa đọc, không mất thông báo | ASSUMED | Chờ duyệt Gate 2 | FR-006 |
+| A-01 | GAP | Vị trí nút | Hàng riêng phía trên danh sách, không cuộn theo danh sách; vùng chạm cao ít nhất 44. | CONFIRMED | Người dùng duyệt Gate 2, 2026-12-24 | FR-001 |
+| A-02 | GAP | Hết thông báo chưa đọc thì sao | Ẩn nút, không để nút mờ | CONFIRMED | Người dùng duyệt Gate 2, 2026-12-24 | FR-001 |
+| A-03 | GAP | Có báo thành công không | Không hiện thông báo nổi; dấu chưa đọc và nút tự mất, trình đọc màn hình vẫn được báo | CONFIRMED | Người dùng duyệt Gate 2, 2026-12-24 | US1, FR-007 |
+| A-04 | GAP | Đăng xuất A rồi đăng nhập B ngay khi yêu cầu của A đang chờ làm mới phiên: yêu cầu có thể được gửi lại bằng phiên của B | Chấp nhận: hiếm gặp, chỉ mất dấu chưa đọc, không mất thông báo | CONFIRMED | Người dùng duyệt Gate 2, 2026-12-24 | FR-006 |
