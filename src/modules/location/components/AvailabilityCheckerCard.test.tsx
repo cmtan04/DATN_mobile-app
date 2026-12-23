@@ -1,320 +1,274 @@
-import { describe, it, expect, jest, beforeEach } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import React from "react";
 import { StyleSheet } from "react-native";
-import { theme } from "@/app/theme";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AvailabilityCheckerCard } from "./AvailabilityCheckerCard";
+import { theme } from "@/app/theme";
 import { bookingService } from "@/modules/booking/services/bookingService";
+import { GetAvailableRoomsRequest } from "@/shared/types/booking";
+import { AvailabilityCheckerCard, AvailabilityCheckerCardProps } from "./AvailabilityCheckerCard";
 
-jest.mock("@/modules/booking/services/bookingService", () => ({
-  bookingService: {
-    getAvailableRooms: jest.fn(),
-  },
-}));
+const hoursBetween = (params: GetAvailableRoomsRequest) =>
+  (Date.parse(params.endTime ?? "") - Date.parse(params.startTime ?? "")) / 3_600_000;
 
 describe("AvailabilityCheckerCard", () => {
+  // Rooms of a night or of an hourly window, by its start
+  let rooms: Record<string, number>;
+  let get: jest.SpiedFunction<typeof bookingService.getAvailableRooms>;
+
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.useFakeTimers({ now: new Date(2030, 4, 10, 8, 30), advanceTimers: true });
+    rooms = {};
+    get = jest
+      .spyOn(bookingService, "getAvailableRooms")
+      .mockImplementation(async (params) => {
+        const isHourly = params.bookingType === "HOURLY";
+        const units = isHourly
+          ? hoursBetween(params)
+          : Math.round(
+              (Date.parse(params.endDate ?? "") - Date.parse(params.startDate ?? "")) /
+                86_400_000
+            );
+        const total = units * (isHourly ? 200_000 : 1_000_000) * (params.roomCount ?? 1);
+        return {
+          availableRooms: rooms[params.startDate ?? params.startTime ?? ""] ?? 2,
+          bookingType: params.bookingType,
+          durationUnits: units,
+          estimatedTotal: total,
+          depositAmount: total * 0.15,
+        };
+      });
   });
 
-  it("checks NIGHTLY availability, re-queries on roomCount change, clamps roomCount, and displays 15% deposit breakdown", async () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  const renderCard = (props: Partial<AvailabilityCheckerCardProps> = {}) => {
     const onProceedBooking = jest.fn();
-    (bookingService.getAvailableRooms as jest.Mock<any>)
-      .mockResolvedValueOnce({
-        availableRooms: 2,
-        bookingType: "NIGHTLY",
-        unitPrice: 1000000,
-        durationUnits: 1,
-        roomCount: 1,
-        estimatedTotal: 1000000,
-        depositAmount: 150000,
-      })
-      .mockResolvedValueOnce({
-        availableRooms: 2,
-        bookingType: "NIGHTLY",
-        unitPrice: 1000000,
-        durationUnits: 1,
-        roomCount: 2,
-        estimatedTotal: 2000000,
-        depositAmount: 300000,
-      })
-      .mockResolvedValueOnce({
-        availableRooms: 2,
-        bookingType: "NIGHTLY",
-        unitPrice: 1000000,
-        durationUnits: 1,
-        roomCount: 2,
-        estimatedTotal: 2000000,
-        depositAmount: 300000,
-      });
-
     render(
-      <AvailabilityCheckerCard
-        locationId={12}
-        nightlyPrice={1000000}
-        hourlyPrice={200000}
-        minHours={2}
-        isOwner={false}
-        onProceedBooking={onProceedBooking}
-      />
-    );
-
-    fireEvent.press(screen.getByTestId("availability-check-btn"));
-
-    await waitFor(() => {
-      expect(bookingService.getAvailableRooms).toHaveBeenCalledWith(
-        expect.objectContaining({
-          locationId: 12,
-          bookingType: "NIGHTLY",
-          startDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-          endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-          roomCount: 1,
-        })
-      );
-    });
-
-    expect(await screen.findByText(/Còn 2 phòng trống/)).toBeTruthy();
-    expect(screen.getByText(/150\.000/)).toBeTruthy();
-
-    // Post-check roomCount increment triggers immediate re-fetch with roomCount=2
-    fireEvent.press(screen.getByTestId("availability-room-plus"));
-
-    await waitFor(() => {
-      expect(bookingService.getAvailableRooms).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          locationId: 12,
-          bookingType: "NIGHTLY",
-          roomCount: 2,
-        })
-      );
-    });
-
-    expect(await screen.findByText(/300\.000/)).toBeTruthy();
-
-    // Press again -> requests roomCount=3, server returns availableRooms=2 -> clamps back to 2
-    fireEvent.press(screen.getByTestId("availability-room-plus"));
-    await waitFor(() => {
-      expect(screen.getByTestId("availability-room-value").props.children).toBe(2);
-    });
-
-    fireEvent.press(screen.getByTestId("availability-book-btn"));
-    expect(onProceedBooking).toHaveBeenCalledWith(
-      expect.objectContaining({
-        bookingType: "NIGHTLY",
-        roomCount: 2,
-      })
-    );
-  });
-
-  it("supports HOURLY ISO time range with minHours and disables HOURLY when no hourlyPrice", async () => {
-    (bookingService.getAvailableRooms as jest.Mock<any>).mockResolvedValueOnce({
-      availableRooms: 1,
-      bookingType: "HOURLY",
-      unitPrice: 200000,
-      durationUnits: 2,
-      roomCount: 1,
-      estimatedTotal: 400000,
-      depositAmount: 60000,
-    });
-
-    const { rerender } = render(
-      <AvailabilityCheckerCard
-        locationId={12}
-        nightlyPrice={1000000}
-        hourlyPrice={200000}
-        minHours={2}
-        isOwner={false}
-        onProceedBooking={jest.fn()}
-      />
-    );
-
-    fireEvent.press(screen.getByTestId("availability-mode-hourly"));
-    fireEvent.press(screen.getByTestId("availability-check-btn"));
-
-    await waitFor(() => {
-      expect(bookingService.getAvailableRooms).toHaveBeenCalledWith(
-        expect.objectContaining({
-          locationId: 12,
-          bookingType: "HOURLY",
-          startTime: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-          endTime: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-          roomCount: 1,
-        })
-      );
-    });
-
-    expect(await screen.findByText(/60\.000/)).toBeTruthy();
-
-    rerender(
-      <AvailabilityCheckerCard
-        locationId={12}
-        nightlyPrice={1000000}
-        hourlyPrice={null}
-        isOwner={false}
-        onProceedBooking={jest.fn()}
-      />
-    );
-
-    const hourlyBtn = screen.getByTestId("availability-mode-hourly");
-    expect(hourlyBtn.props.accessibilityState?.disabled).toBe(true);
-  });
-
-  it("offers hours only, on a day the guest picks, when there is no nightly price", async () => {
-    jest.useFakeTimers({ now: new Date(2030, 4, 10, 8), advanceTimers: true });
-    try {
-      (bookingService.getAvailableRooms as jest.Mock<any>).mockResolvedValue({
-        availableRooms: 1,
-        bookingType: "HOURLY",
-        unitPrice: 150000,
-        durationUnits: 3,
-        roomCount: 1,
-        estimatedTotal: 450000,
-        depositAmount: 67500,
-      });
-      const onProceedBooking = jest.fn();
-      render(
+      <QueryClientProvider
+        client={new QueryClient({
+          defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+        })}
+      >
         <AvailabilityCheckerCard
           locationId={12}
-          nightlyPrice={null}
-          hourlyPrice={150000}
-          minHours={3}
+          nightlyPrice={1_000_000}
+          hourlyPrice={200_000}
+          minHours={2}
           onProceedBooking={onProceedBooking}
+          {...props}
         />
-      );
-      expect(
-        screen.getByTestId("availability-mode-nightly").props.accessibilityState
-          ?.disabled
-      ).toBe(true);
-
-      fireEvent.press(screen.getByTestId("availability-date-btn"));
-      fireEvent.press(screen.getByText("20"));
-      fireEvent.press(screen.getByText("Xác nhận"));
-      fireEvent.press(screen.getByTestId("availability-check-btn"));
-      await screen.findByText("450.000 đ");
-      fireEvent.press(screen.getByTestId("availability-book-btn"));
-      expect(onProceedBooking).toHaveBeenCalledWith(
-        expect.objectContaining({
-          bookingType: "HOURLY",
-          startTime: new Date(2030, 4, 20, 9).toISOString(),
-          endTime: new Date(2030, 4, 20, 12).toISOString(),
-        })
-      );
-
-      // The quote was for the old hours, so it must not survive a change.
-      fireEvent.press(screen.getByText("14:00"));
-      expect(screen.queryByText("450.000 đ")).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  const renderBothModes = () =>
-    render(
-      <AvailabilityCheckerCard
-        locationId={12}
-        nightlyPrice={1000000}
-        hourlyPrice={200000}
-        onProceedBooking={jest.fn()}
-      />
+      </QueryClientProvider>
     );
+    return { onProceedBooking };
+  };
+  const book = () => screen.getByTestId("availability-book-btn");
+  const day = (date: number) => screen.getByTestId(`day-2030-05-${date}`);
+  const hour = (value: number) => screen.getByTestId(`hour-${value}`);
 
-  it("drops a quote that arrives after the hours were changed", async () => {
-    let answer: (value: object) => void = () => {};
-    (bookingService.getAvailableRooms as jest.Mock<any>).mockReturnValue(
-      new Promise((resolve) => {
-        answer = resolve;
-      })
-    );
-    renderBothModes();
-    fireEvent.press(screen.getByTestId("availability-mode-hourly"));
-    fireEvent.press(screen.getByTestId("availability-check-btn"));
-    fireEvent.press(screen.getByText("14:00"));
-    await act(async () => answer({ availableRooms: 1, estimatedTotal: 400000 }));
-
-    expect(screen.queryByText("400.000 đ")).toBeNull();
-    expect(
-      screen.getByTestId("availability-book-btn").props.accessibilityState?.disabled
-    ).toBe(true);
-    expect(screen.getByText("Kiểm tra phòng trống")).toBeTruthy();
-  });
-
-  it("forgets a day that was picked but not confirmed", () => {
-    jest.useFakeTimers({ now: new Date(2030, 4, 10, 8) });
-    try {
-      renderBothModes();
-      fireEvent.press(screen.getByTestId("availability-mode-hourly"));
-      fireEvent.press(screen.getByTestId("availability-date-btn"));
-      fireEvent.press(screen.getByText("20"));
-      fireEvent.press(screen.getByTestId("date-range-close"));
-
-      fireEvent.press(screen.getByTestId("availability-mode-nightly"));
-      fireEvent.press(screen.getByTestId("availability-date-btn"));
-      fireEvent.press(screen.getByText(/^Xác nhận/));
-      expect(screen.getByText("11/05/2030 → 12/05/2030")).toBeTruthy();
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it("disables book CTA when availableRooms === 0 or isOwner, and surfaces Vietnamese API error", async () => {
-    (bookingService.getAvailableRooms as jest.Mock<any>)
-      .mockResolvedValueOnce({
-        availableRooms: 0,
-        bookingType: "NIGHTLY",
-        unitPrice: 1000000,
-        durationUnits: 1,
-        roomCount: 1,
-        estimatedTotal: 0,
-        depositAmount: 0,
-      })
-      .mockRejectedValueOnce({
-        response: {
-          status: 400,
-          data: { message: "Thời gian thuê tối thiểu là 2 giờ" },
-        },
-      });
-
-    render(
-      <AvailabilityCheckerCard
-        locationId={12}
-        nightlyPrice={1000000}
-        hourlyPrice={200000}
-        isOwner={false}
-        onProceedBooking={jest.fn()}
-      />
-    );
-
-    fireEvent.press(screen.getByTestId("availability-check-btn"));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Hết phòng trống/)).toBeTruthy();
+  describe("by the night", () => {
+    it("shows the rooms of 14 days without picking one", async () => {
+      rooms["2030-05-12"] = 0;
+      renderCard();
+      expect(await screen.findByLabelText("12/05/2030, hết phòng")).toBeDisabled();
+      expect(screen.getByLabelText("23/05/2030, còn 2 phòng")).toBeEnabled();
+      expect(screen.getByText("Hôm nay")).toBeTruthy();
+      expect(get).toHaveBeenCalledTimes(14);
+      expect(book()).toBeDisabled();
     });
-    expect(
-      screen.getByTestId("availability-book-btn").props.accessibilityState?.disabled
-    ).toBe(true);
 
-    // Trigger API error
-    fireEvent.press(screen.getByTestId("availability-check-btn"));
-    expect(
-      await screen.findByText("Thời gian thuê tối thiểu là 2 giờ")
-    ).toBeTruthy();
+    it("quotes by itself and books the picked nights", async () => {
+      rooms["2030-05-13"] = 0;
+      const { onProceedBooking } = renderCard();
+      await screen.findByLabelText("13/05/2030, hết phòng");
+
+      fireEvent.press(day(11));
+      expect(await screen.findByText("1.000.000 đ")).toBeTruthy();
+      expect(screen.getByText(/Chạm ngày trả phòng/)).toBeTruthy();
+
+      fireEvent.press(day(13)); // sold out, but only slept until then
+      expect(await screen.findByText("2.000.000 đ")).toBeTruthy();
+      expect(screen.getByText("Còn 2 phòng cho cả kỳ")).toBeTruthy();
+      expect(screen.getByText(/300\.000 đ/)).toBeTruthy();
+      expect(day(12)).toBeSelected();
+
+      fireEvent.press(book());
+      expect(onProceedBooking).toHaveBeenCalledWith({
+        bookingType: "NIGHTLY",
+        startDate: "2030-05-11",
+        endDate: "2030-05-13",
+        roomCount: 1,
+      });
+    });
+
+    it("keeps the room count within what is free", async () => {
+      renderCard();
+      fireEvent.press(day(11));
+      await screen.findByText("1.000.000 đ");
+      fireEvent.press(screen.getByTestId("availability-room-plus"));
+      expect(await screen.findByText("2.000.000 đ")).toBeTruthy();
+      fireEvent.press(screen.getByTestId("availability-room-plus"));
+      await waitFor(() =>
+        expect(screen.getByTestId("availability-room-value")).toHaveTextContent("2")
+      );
+      expect(await screen.findByText("2.000.000 đ")).toBeTruthy();
+      expect(book()).toBeEnabled();
+    });
+
+    it("never shows the quote of an earlier choice", async () => {
+      renderCard();
+      fireEvent.press(day(11));
+      await screen.findByText("1.000.000 đ");
+
+      let answer: (value: { availableRooms: number; estimatedTotal: number }) => void =
+        () => {};
+      get.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      fireEvent.press(day(14));
+      expect(screen.queryByText("1.000.000 đ")).toBeNull();
+      expect(book()).toBeDisabled();
+
+      fireEvent.press(day(11)); // starts again from an earlier day
+      await act(async () => answer({ availableRooms: 1, estimatedTotal: 7_777_000 }));
+      expect(screen.queryByText("7.777.000 đ")).toBeNull();
+      expect(await screen.findByText("1.000.000 đ")).toBeTruthy();
+    });
+
+    it("says why there is no quote and tries again", async () => {
+      renderCard();
+      await screen.findByLabelText("11/05/2030, còn 2 phòng");
+      get.mockRejectedValueOnce({
+        response: { status: 400, data: { message: "Máy chủ đang bận" } },
+      });
+      fireEvent.press(day(11));
+      expect(await screen.findByText("Máy chủ đang bận")).toBeTruthy();
+      expect(book()).toBeDisabled();
+      fireEvent.press(screen.getByText("Thử lại"));
+      expect(await screen.findByText("1.000.000 đ")).toBeTruthy();
+    });
+
+    it("keeps a day usable when its rooms cannot be loaded", async () => {
+      get.mockRejectedValueOnce(new Error("offline"));
+      renderCard();
+      expect(await screen.findByLabelText("10/05/2030, chưa rõ số phòng")).toBeEnabled();
+    });
+
+    it("cannot book what the server calls sold out", async () => {
+      renderCard();
+      await screen.findByLabelText("11/05/2030, còn 2 phòng");
+      get.mockResolvedValueOnce({ availableRooms: 0, estimatedTotal: 1_000_000 });
+      fireEvent.press(day(11));
+      expect(await screen.findByText("Hết phòng trong thời gian này")).toBeTruthy();
+      expect(book()).toBeDisabled();
+    });
+
+    it("lets owners look but not book", async () => {
+      renderCard({ isOwner: true });
+      fireEvent.press(day(11));
+      await screen.findByText("1.000.000 đ");
+      expect(book()).toBeDisabled();
+    });
+
+    it("moves the strip to dates picked in the month view", async () => {
+      renderCard();
+      fireEvent.press(screen.getByTestId("availability-date-btn"));
+      fireEvent.press(screen.getByLabelText("Tháng sau"));
+      fireEvent.press(await screen.findByLabelText("05/06/2030, còn 2 phòng"));
+      fireEvent.press(screen.getByLabelText("07/06/2030, còn 2 phòng"));
+      fireEvent.press(screen.getByText("Xác nhận (2 đêm)"));
+
+      expect(screen.getByTestId("day-2030-06-05")).toBeSelected();
+      expect(screen.queryByTestId("day-2030-05-11")).toBeNull();
+      expect(await screen.findByText("2.000.000 đ")).toBeTruthy();
+    });
+
+    it("forgets a day that was picked in the month view but not confirmed", () => {
+      renderCard();
+      fireEvent.press(screen.getByTestId("availability-date-btn"));
+      fireEvent.press(screen.getByLabelText(/^28\/05\/2030/));
+      fireEvent.press(screen.getByTestId("date-range-close"));
+      expect(day(10)).not.toBeSelected();
+      expect(screen.queryByTestId("day-2030-05-28")).toBeNull();
+      expect(screen.getByText("Chưa chọn thời gian")).toBeTruthy();
+    });
+  });
+
+  describe("by the hour", () => {
+    it("shows the hours of today and refuses the ones that passed", async () => {
+      rooms[new Date(2030, 4, 10, 13).toISOString()] = 0;
+      rooms[new Date(2030, 4, 10, 14).toISOString()] = 0;
+      renderCard();
+      get.mockClear();
+      fireEvent.press(screen.getByTestId("availability-mode-hourly"));
+
+      expect(await screen.findByLabelText("14:00, hết phòng")).toBeDisabled();
+      expect(screen.getByLabelText("08:00, đã qua")).toBeDisabled();
+      expect(screen.getByLabelText("22:00, còn 2 phòng")).toBeEnabled();
+      // Two-hour windows from 09:00 to 21:00: nothing in the past, nothing too short
+      expect(get).toHaveBeenCalledTimes(13);
+      expect(get.mock.calls.every(([params]) => hoursBetween(params) === 2)).toBe(true);
+    });
+
+    it("books from the first hour to the last one tapped", async () => {
+      const { onProceedBooking } = renderCard();
+      fireEvent.press(screen.getByTestId("availability-mode-hourly"));
+      fireEvent.press(hour(14));
+      expect(await screen.findByText("400.000 đ")).toBeTruthy();
+      fireEvent.press(hour(16));
+      expect(await screen.findByText("600.000 đ")).toBeTruthy();
+      expect(screen.getByText(/14:00 → 17:00 \(3 giờ\)/)).toBeTruthy();
+
+      fireEvent.press(book());
+      expect(onProceedBooking).toHaveBeenCalledWith({
+        bookingType: "HOURLY",
+        startTime: new Date(2030, 4, 10, 14).toISOString(),
+        endTime: new Date(2030, 4, 10, 17).toISOString(),
+        roomCount: 1,
+      });
+    });
+
+    it("offers hours only when there is no nightly price, and drops them with the day", async () => {
+      renderCard({ nightlyPrice: null });
+      expect(screen.getByTestId("availability-mode-nightly")).toBeDisabled();
+      fireEvent.press(hour(14));
+      await screen.findByText("400.000 đ");
+
+      fireEvent.press(screen.getByTestId("availability-date-btn"));
+      fireEvent.press(screen.getByLabelText("20/05/2030"));
+      fireEvent.press(screen.getByText("Xác nhận"));
+      expect(screen.queryByText("400.000 đ")).toBeNull();
+      expect(hour(14)).not.toBeSelected();
+
+      fireEvent.press(hour(8));
+      await waitFor(() =>
+        expect(get).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            startTime: new Date(2030, 4, 20, 8).toISOString(),
+            roomCount: 1,
+          })
+        )
+      );
+    });
+
+    it("opens on tomorrow when today has no hours left", async () => {
+      jest.setSystemTime(new Date(2030, 4, 10, 21, 30));
+      renderCard({ nightlyPrice: null });
+      expect(await screen.findByLabelText("07:00, còn 2 phòng")).toBeEnabled();
+      expect(screen.getByText(/11\/05\/2030/)).toBeTruthy();
+    });
   });
 
   it("names its icon buttons and keeps switched-off choices readable", () => {
-    render(
-      <AvailabilityCheckerCard
-        locationId={12}
-        nightlyPrice={1000000}
-        hourlyPrice={null}
-        onProceedBooking={jest.fn()}
-      />
-    );
+    renderCard({ hourlyPrice: null });
     expect(screen.getByLabelText("Giảm số phòng")).toBeTruthy();
     expect(screen.getByLabelText("Tăng số phòng")).toBeTruthy();
+    expect(screen.getByTestId("availability-mode-hourly")).toBeDisabled();
 
     for (const [testID, text] of [
       ["availability-mode-hourly", "Theo giờ"],
-      ["availability-book-btn", "Đặt ngay"],
+      ["availability-book-btn", "Đặt phòng"],
     ]) {
       const button = StyleSheet.flatten(screen.getByTestId(testID).props.style);
       const label = StyleSheet.flatten(screen.getByText(text).props.style);

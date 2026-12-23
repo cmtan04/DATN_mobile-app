@@ -57,7 +57,7 @@ describe("rooms under each day", () => {
         return { availableRooms: startDate === "2030-05-13" ? 0 : 4 };
       });
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })}>
         <DateRangeModal
           visible
           locationId={locationId}

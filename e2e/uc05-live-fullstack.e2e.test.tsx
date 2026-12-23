@@ -9,10 +9,16 @@ import axios, {
 } from "axios";
 import React from "react";
 import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { axiosClient } from "@/shared/api/axiosClient";
 import { authService } from "@/modules/auth/services/authService";
 import { bookingService } from "@/modules/booking/services/bookingService";
+import {
+  addDays,
+  formatDateDisplay,
+  toApiDateString,
+} from "@/modules/booking/utils/bookingUtils";
 import { useAuthStore } from "@/shared/stores/authStore";
 import { BookingStatus } from "@/shared/types";
 import type { LocationDetail } from "@/shared/types/location";
@@ -204,15 +210,31 @@ describeLive("UC-05.1 live full-stack mobile QR ticket flow", () => {
 
     const onProceedBooking = jest.fn<(prefill: BookingPrefillParams) => void>();
     render(
-      <AvailabilityCheckerCard
-        locationId={place.id}
-        nightlyPrice={nightlyPriceOf(place)}
-        hourlyPrice={place.hourlyPrice}
-        minHours={place.minHours}
-        onProceedBooking={onProceedBooking}
-      />
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+          })
+        }
+      >
+        <AvailabilityCheckerCard
+          locationId={place.id}
+          nightlyPrice={nightlyPriceOf(place)}
+          hourlyPrice={place.hourlyPrice}
+          minHours={place.minHours}
+          onProceedBooking={onProceedBooking}
+        />
+      </QueryClientProvider>
     );
-    fireEvent.press(screen.getByTestId("availability-check-btn"));
+    // Tomorrow, so the hour is never in the past
+    const tomorrow = formatDateDisplay(toApiDateString(addDays(new Date(), 1)));
+    fireEvent.press(screen.getByTestId("availability-date-btn"));
+    if (!screen.queryByLabelText(tomorrow)) {
+      fireEvent.press(screen.getByLabelText("Tháng sau"));
+    }
+    fireEvent.press(screen.getByLabelText(tomorrow));
+    fireEvent.press(screen.getByText("Xác nhận"));
+    fireEvent.press(screen.getByTestId("hour-9"));
     expect(await screen.findByText("450.000 đ", {}, { timeout: 10_000 })).toBeTruthy();
     fireEvent.press(screen.getByTestId("availability-book-btn"));
 

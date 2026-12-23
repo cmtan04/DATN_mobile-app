@@ -280,8 +280,10 @@ describe("UC-03 Mobile Location Discovery Offline E2E", () => {
     expect(screen.getByTestId("inline-video-modal")).toBeTruthy();
     fireEvent.press(screen.getByTestId("close-video-modal-btn"));
 
-    fireEvent.press(screen.getByTestId("availability-check-btn"));
-    expect(await screen.findByText(/Còn 3 phòng trống/)).toBeTruthy();
+    // The day after tomorrow, with its rooms already on show
+    const [, , checkIn] = await screen.findAllByLabelText(/, còn 3 phòng$/);
+    fireEvent.press(checkIn);
+    expect(await screen.findByText("Còn 3 phòng cho cả kỳ")).toBeTruthy();
     expect(screen.getByText(/150\.000/)).toBeTruthy();
 
     fireEvent.press(screen.getByTestId("availability-book-btn"));
