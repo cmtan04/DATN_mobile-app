@@ -157,6 +157,7 @@
 ### `UC-05.1`: Xem / xuất trình vé điện tử QR
 - **Status**: `[PASS]`
 - **Main Flow**: Removed unsigned `buildTicketQrPayload`; `BookingTicketScreen` always fetches signed `STH1.*` ticket via `GET /booking/:bookingCode/ticket`, caches valid `[CONFIRMED, CHECKED_IN]` tickets in `expo-secure-store` (`ticket_cache_v2_*`) for offline fallback, blocks QR rendering on `400`/`403`/`404` without stale cache fallback, and displays real guest/location/times/status (`BookingStatus.CHECKED_IN = 5`). `MyBookingsScreen` adds `"Đã nhận phòng"` tab/badge, shows `"Vé QR"` for `CONFIRMED`/`CHECKED_IN`, and hides `"Hủy đơn"` for `CHECKED_IN`.
+- **Offline** (branch `fix/offline-session`): opening the app without a network keeps the session and the saved tickets; `MyBookingsScreen` lists them when the bookings cannot load. Only a `401`/`403` from the server signs the user out.
 - **Verification (`2026-12-21`)**: `npm run typecheck` (`0`), `npm test` (`33/33` suites, `110/110` tests), offline E2E (`5/5` suites, `13/13` tests), live full-stack `e2e/uc05-live-fullstack.e2e.test.tsx` (`1/1`, `185 ms`), Independent Spec Reviewer `APPROVED` (`0` blockers).
 - **Gap Ref**: Resolved (`MOB-07`, `MOB-16`).
 
