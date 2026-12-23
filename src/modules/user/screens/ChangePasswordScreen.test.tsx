@@ -92,4 +92,19 @@ describe("US3: ChangePasswordScreen", () => {
     expect(getByPlaceholderText("Tối thiểu 6 ký tự").props.value).toBe("");
     expect(getByPlaceholderText("Nhập lại mật khẩu mới").props.value).toBe("");
   });
+
+  it("lets the user reveal what they typed", () => {
+    const { getByPlaceholderText, getAllByLabelText } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChangePasswordScreen
+          navigation={createNav()}
+          route={{ key: "CP-3", name: "ChangePassword" }}
+        />
+      </QueryClientProvider>
+    );
+    const newPassword = () => getByPlaceholderText("Tối thiểu 6 ký tự");
+    expect(newPassword().props.secureTextEntry).toBe(true);
+    fireEvent.press(getAllByLabelText("Hiện mật khẩu")[1]);
+    expect(newPassword().props.secureTextEntry).toBe(false);
+  });
 });

@@ -203,6 +203,7 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xl,
   },
   primaryBtn: {
+    alignSelf: "stretch",
     backgroundColor: theme.colors.primary,
     paddingHorizontal: theme.spacing.xl,
     paddingVertical: 12,
@@ -210,6 +211,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     ...theme.typography.bodyLarge,
+    textAlign: "center",
     color: theme.colors.surface,
     fontWeight: "700",
   },
