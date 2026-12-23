@@ -57,7 +57,7 @@ describe("LocationReviewsSection (UC-06)", () => {
 
     expect(await findByText("Sạch đẹp")).toBeTruthy();
     expect(getByText("5★: 1")).toBeTruthy();
-    expect(getByText(/Phản hồi của chủ cơ sở · 2026-12-21/)).toBeTruthy();
+    expect(getByText(/Phản hồi của chủ cơ sở · \d{2}:\d{2} 21\/12\/2026/)).toBeTruthy();
 
     fireEvent.press(getByText("5 sao"));
     await waitFor(() => {

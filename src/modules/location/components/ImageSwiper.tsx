@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   videoSlide: {
     width: SCREEN_WIDTH,
     height: SWIPER_HEIGHT,
-    backgroundColor: "#0f172a",
+    backgroundColor: theme.colors.primary,
     justifyContent: "center",
     alignItems: "center",
   },

@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: theme.spacing.sm,
     left: theme.spacing.sm,
-    backgroundColor: "rgba(11, 61, 107, 0.85)",
+    backgroundColor: "rgba(24, 24, 27, 0.85)",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: theme.radius.sm,

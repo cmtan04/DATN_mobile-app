@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
+import { formatVnDateTime } from "@/shared/utils/vnTime";
 import { useAuthStore } from "@/shared/stores/authStore";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import {
@@ -105,7 +106,7 @@ export const LocationReviewsSection: React.FC<LocationReviewsSectionProps> = ({
       <View style={styles.headerRow}>
         <Text style={styles.sectionHeader}>Đánh giá từ khách hàng</Text>
         <View style={styles.avgRow}>
-          <Ionicons name="star" size={16} color={theme.colors.warning} />
+          <Ionicons name="star" size={16} color={theme.colors.accent} />
           <Text style={styles.avgText}>{Number(averageRating).toFixed(1)}</Text>
           <Text style={styles.totalText}>({data?.total ?? 0})</Text>
         </View>
@@ -184,7 +185,7 @@ export const LocationReviewsSection: React.FC<LocationReviewsSectionProps> = ({
                   <Text style={styles.replyLabel}>
                     Phản hồi của chủ cơ sở
                     {review.repliedAt
-                      ? ` · ${review.repliedAt.slice(0, 10)}`
+                      ? ` · ${formatVnDateTime(review.repliedAt)}`
                       : ""}
                   </Text>
                   <Text style={styles.replyText}>{review.ownerReply}</Text>
@@ -340,7 +341,7 @@ const styles = StyleSheet.create({
   },
   ratingBadge: {
     ...theme.typography.caption,
-    color: theme.colors.warning,
+    color: theme.colors.accent,
     fontWeight: "700",
   },
   comment: {

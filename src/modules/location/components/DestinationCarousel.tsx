@@ -13,7 +13,6 @@ import { theme } from "@/app/theme";
 interface DestinationItem {
   id: string;
   name: string;
-  count: string;
   image: ImageSourcePropType;
 }
 
@@ -22,13 +21,11 @@ const DESTINATIONS: DestinationItem[] = [
   {
     id: "dalat",
     name: "Đà Lạt",
-    count: "1.240+ chỗ ở",
     image: require("@/../assets/destinations/dalat.jpg"),
   },
   {
     id: "danang",
     name: "Đà Nẵng",
-    count: "1.450+ chỗ ở",
     image: {
       uri: "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=600&q=80",
     },
@@ -36,19 +33,16 @@ const DESTINATIONS: DestinationItem[] = [
   {
     id: "hanoi",
     name: "Hà Nội",
-    count: "980+ chỗ ở",
     image: require("@/../assets/destinations/hanoi.jpg"),
   },
   {
     id: "phuquoc",
     name: "Phú Quốc",
-    count: "820+ chỗ ở",
     image: require("@/../assets/destinations/phuquoc.jpg"),
   },
   {
     id: "sapa",
     name: "Sapa",
-    count: "650+ chỗ ở",
     image: require("@/../assets/destinations/sapa.jpg"),
   },
 ];
@@ -88,7 +82,6 @@ export const DestinationCarousel: React.FC<DestinationCarouselProps> = ({
 
             <View style={styles.textContainer}>
               <Text style={styles.cityName}>{dest.name}</Text>
-              <Text style={styles.placeCount}>{dest.count}</Text>
             </View>
           </TouchableOpacity>
         ))}
@@ -131,7 +124,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: "rgba(11, 61, 107, 0.35)",
+    backgroundColor: "rgba(24, 24, 27, 0.35)",
   },
   textContainer: {
     position: "absolute",
@@ -143,10 +136,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     color: "#ffffff",
-    marginBottom: 2,
-  },
-  placeCount: {
-    fontSize: 11,
-    color: "rgba(255, 255, 255, 0.85)",
   },
 });

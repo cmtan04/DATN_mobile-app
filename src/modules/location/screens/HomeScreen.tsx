@@ -102,7 +102,7 @@ export const HomeScreen: React.FC = () => {
         <View style={styles.header}>
           <View>
             <Text style={styles.greetingText}>
-              Xin chào, {user?.profile?.fullName || "Bạn"} 👋
+              Xin chào, {user?.profile?.fullName || "Bạn"}
             </Text>
             <Text style={styles.headerTitle}>Bạn muốn đi đâu hôm nay?</Text>
           </View>

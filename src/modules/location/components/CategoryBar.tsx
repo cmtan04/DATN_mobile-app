@@ -20,6 +20,14 @@ const getCategoryIcon = (
   code: string
 ): keyof typeof Ionicons.glyphMap => {
   switch (code?.toUpperCase()) {
+    case "ALL":
+      return "grid-outline";
+    case "GUESTHOUSE":
+      return "moon-outline";
+    case "HOUSE":
+      return "key-outline";
+    case "RESORT":
+      return "sunny-outline";
     case "HOMESTAY":
       return "home-outline";
     case "VILLA":
@@ -31,7 +39,7 @@ const getCategoryIcon = (
     case "BEACH":
       return "water-outline";
     default:
-      return "grid-outline";
+      return "location-outline";
   }
 };
 
