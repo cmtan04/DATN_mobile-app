@@ -39,6 +39,7 @@ import {
   toRefundAccount,
   validateRefundAccount,
 } from "@/modules/booking/utils/refundUtils";
+import { ArrivalClaimModal } from "@/modules/booking/components/ArrivalClaimModal";
 import { BookingOutcomeNotice } from "@/modules/booking/components/BookingOutcomeNotice";
 import { BookingSheet } from "@/modules/booking/components/BookingSheet";
 import { RefundAccountFields } from "@/modules/booking/components/RefundAccountFields";
@@ -59,6 +60,7 @@ const STATUS_TABS: Array<{ label: string; value?: BookingStatusType }> = [
   { label: "Đã nhận phòng", value: BookingStatus.CHECKED_IN },
   { label: "Hoàn thành", value: BookingStatus.COMPLETED },
   { label: "Đã hủy", value: BookingStatus.CANCELLED },
+  { label: "Khách không đến", value: BookingStatus.NO_SHOW },
 ];
 
 const getStatusBadge = (status: BookingStatusType) => {
@@ -75,6 +77,8 @@ const getStatusBadge = (status: BookingStatusType) => {
       return { label: "Hoàn thành", color: theme.colors.primary };
     case BookingStatus.CANCELLED:
       return { label: "Đã hủy", color: theme.colors.danger };
+    case BookingStatus.NO_SHOW:
+      return { label: "Khách không đến", color: theme.colors.danger };
     default:
       return { label: "Không rõ", color: theme.colors.mutedForeground };
   }
@@ -99,6 +103,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
   const [accountTarget, setAccountTarget] = useState<UserBookingItem | null>(
     null
   );
+  const [claimTarget, setClaimTarget] = useState<UserBookingItem | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const isCancelling = useRef(false);
   const openAfterDetail = useRef<(() => void) | null>(null);
@@ -385,6 +390,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                 <BookingOutcomeNotice
                   booking={item}
                   onUpdateAccount={() => setAccountTarget(item)}
+                  onClaimArrival={() => setClaimTarget(item)}
                 />
 
                 <View style={styles.actionsRow}>
@@ -559,6 +565,9 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
               onUpdateAccount={() =>
                 leaveDetailFor(() => setAccountTarget(detailBooking))
               }
+              onClaimArrival={() =>
+                leaveDetailFor(() => setClaimTarget(detailBooking))
+              }
             />
             {detailBooking.status === BookingStatus.CONFIRMED && (
               <TouchableOpacity
@@ -586,6 +595,14 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
           bookingCode={accountTarget.bookingCode}
           reason={accountTarget.refundBankUpdateReason}
           onClose={() => setAccountTarget(null)}
+          onChanged={refreshBookings}
+        />
+      )}
+
+      {claimTarget && (
+        <ArrivalClaimModal
+          bookingCode={claimTarget.bookingCode}
+          onClose={() => setClaimTarget(null)}
           onChanged={refreshBookings}
         />
       )}

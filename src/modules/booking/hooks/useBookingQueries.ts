@@ -42,6 +42,12 @@ export const useCreateBooking = () => {
   });
 };
 
+export const useClaimArrival = () =>
+  useMutation({
+    mutationFn: ({ bookingCode, note }: { bookingCode: string; note: string }) =>
+      bookingService.claimArrival(bookingCode, note),
+  });
+
 export const useMyBookings = (
   params?: GetUserBookingsParams,
   enabled = true

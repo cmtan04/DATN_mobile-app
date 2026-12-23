@@ -56,14 +56,14 @@ description: "Task list for customer API sync"
 
 ### Tests for User Story 2
 
-- [ ] T014 [P] [US2] Test form phản hồi: ghi chú rỗng, tối đa 500 ký tự, gửi trùng, 404/409 gọi `onChanged` và đóng form trong src/modules/booking/components/ArrivalClaimModal.test.tsx
-- [ ] T015 [P] [US2] Test bộ lọc, nhãn ba bước, hạn phản hồi và nút theo `canClaimArrival` trong src/modules/user/screens/MyBookingsScreen.test.tsx
+- [X] T014 [P] [US2] Test form phản hồi: ghi chú rỗng, tối đa 500 ký tự, gửi trùng, 404/409 gọi `onChanged` và đóng form trong src/modules/booking/components/ArrivalClaimModal.test.tsx
+- [X] T015 [P] [US2] Test bộ lọc, nhãn ba bước, hạn phản hồi và nút theo `canClaimArrival` trong src/modules/user/screens/MyBookingsScreen.test.tsx
 
 ### Implementation for User Story 2
 
-- [ ] T016 [US2] Thêm `claimArrival` vào src/modules/booking/services/bookingService.ts và `useClaimArrival` vào src/modules/booking/hooks/useBookingQueries.ts
-- [ ] T017 [US2] Viết src/modules/booking/components/ArrivalClaimModal.tsx theo data-model.md `ArrivalClaim.note`
-- [ ] T018 [US2] Thêm nhãn data-model.md `UserBookingItem.noShowState` và data-model.md `UserBookingItem.guestDeadline` vào src/modules/booking/components/BookingOutcomeNotice.tsx; thêm bộ lọc, nhãn trạng thái 6 và nút "Tôi đã đến" vào src/modules/user/screens/MyBookingsScreen.tsx, dùng `refreshBookings` và đóng chi tiết trước khi mở form
+- [X] T016 [US2] Thêm `claimArrival` vào src/modules/booking/services/bookingService.ts và `useClaimArrival` vào src/modules/booking/hooks/useBookingQueries.ts
+- [X] T017 [US2] Viết src/modules/booking/components/ArrivalClaimModal.tsx theo data-model.md `ArrivalClaim.note`
+- [X] T018 [US2] Thêm nhãn data-model.md `UserBookingItem.noShowState` và data-model.md `UserBookingItem.guestDeadline` vào src/modules/booking/components/BookingOutcomeNotice.tsx; thêm bộ lọc, nhãn trạng thái 6 và nút "Tôi đã đến" vào src/modules/user/screens/MyBookingsScreen.tsx, dùng `refreshBookings` và đóng chi tiết trước khi mở form
 
 **Checkpoint**: US1 và US2 cùng chạy.
 
