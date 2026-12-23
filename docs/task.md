@@ -1,7 +1,7 @@
 # Session Handoff Task Checklist — `mobile-app`
 
-- **Updated**: `2026-12-21`
-- **Branch**: `006-uc06-mobile-reviews` (off `005-uc05-mobile-qr-ticket` @ `e5359c3`)
+- **Updated**: `2026-12-23`
+- **Branch**: `007-customer-api-sync` (off `origin/develop`)
 - **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/mocked E2E/live full-stack HTTP E2E verified for `UC-01`–`UC-06`; `axiosClient.ts` reads `EXPO_PUBLIC_API_URL`.
 - **Audit Doc**: [usecase-audit.md](file:///d:/DATN/CODE/mobile-app/docs/usecase-audit.md) (`24 PASS / 0 PARTIAL / 0 MISMATCH / 0 MISSING / 22 N/A`; **100% of 24 Mobile UCs PASS!**)
 - **Gap Doc**: [gap-analysis.md](file:///d:/DATN/CODE/mobile-app/docs/gap-analysis.md)
@@ -25,4 +25,13 @@
 - [x] **Hourly-only places** (`2026-12-23`, branch `fix/hourly-only-pricing`, off `006-uc06-mobile-reviews` @ `6477f2a`)
   - A place rented by the hour only keeps its hourly price in `price`: `nightlyPriceOf` stops the app from selling it per night. The availability card picks a day in hourly mode, and `LocationBookingScreen` shows hourly bookings in hours.
   - Verified: typecheck `0`, unit and offline E2E passed, live `uc05-live-fullstack` `2/2`.
-  - Known: `MyBookingsScreen` shows only dates for hourly bookings, not the hours.
+  - Hours in `MyBookingsScreen` were added later by `007-customer-api-sync`.
+- [x] **Customer API sync, backend specs 011–015** (`2026-12-23`, branch `007-customer-api-sync`; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/007-customer-api-sync/spec.md))
+  - Refunds: pick a bank from the list when cancelling, follow the refund, send a new account when asked.
+  - No-show: status, filter, deadline and "Tôi đã đến".
+  - Public questions on the place page; the host phone moved to the ticket, from 72 hours before check-in.
+  - Alerts have Vietnamese labels and open the right screen; disabled place types are hidden; hourly bookings show their hours.
+  - `[PASS]`: typecheck `0`, unit and mocked E2E `253/253`, live E2E `13/13` (`uc01`–`uc07`, throwaway MySQL schemas), Independent Spec Review `0` blockers.
+  - Known: a guest's own waiting question can be missing after the 1-day access token expires, until another request refreshes it.
+  - Known: an answered question or a review reply only opens the notification list, because the server does not send the place id.
+  - To check on a phone: call button, Zalo link, keyboard over the forms, tapping a push notification.

@@ -5,6 +5,7 @@
 - **Reference Specs**:
   - `Báo cáo/Tuần 4/Tuan_04_Phan_tich_yeu_cau_SRS.md` (§4, `UC-01.1`–`UC-10.4`)
   - `Báo cáo/Tuần 5/Tuan_05_Thiet_ke_he_thong.md` (§2.1, §3.3, §3.4, §5.2, §6.2)
+- **Latest Update**: `2026-12-23`, branch `007-customer-api-sync` (see "Customer API Sync" at the end)
 - **Gap Index**: `CODE/mobile-app/docs/gap-analysis.md`
 
 ## Summary Counts
@@ -190,3 +191,18 @@
 ## UC-07 .. UC-10 (Web CMS Only)
 
 - `UC-07.1`–`UC-07.7`, `UC-08.1`–`UC-08.3`, `UC-09.1`–`UC-09.4`, `UC-10.1`–`UC-10.4`: `[N/A]`
+
+---
+
+## Customer API Sync (backend specs 011–015, `2026-12-23`)
+
+| Use Case | What changed | Code |
+| :--- | :--- | :--- |
+| `UC-02.4` | Labels and destinations for every alert a guest can get; opening bookings from an alert reloads them | `notificationNavigation.ts`, `notificationUtils.ts` |
+| `UC-03.1`, `UC-03.2` | Disabled place types hidden; public questions; no host phone on the place page | `locationCatalog.ts`, `LocationQuestionsSection.tsx` |
+| `UC-04.3`, `UC-04.4` | Bank picked from the server list; refund status, reasons and account update | `RefundAccountFields.tsx`, `RefundAccountModal.tsx`, `BookingOutcomeNotice.tsx` |
+| `UC-04.5` | No-show status, filter and "Tôi đã đến"; hours of hourly bookings | `ArrivalClaimModal.tsx`, `MyBookingsScreen.tsx` |
+| `UC-05.1` | Host contact from 72 hours before check-in; an offline ticket hides the number after check-out | `TicketHostContact.tsx`, `ticketUtils.ts` |
+| `UC-01.2` | Logout clears every saved ticket, including ones saved by older versions | `secureStore.ts` |
+
+- **Tests**: `e2e/uc07-customer-api.e2e.test.tsx` (mocked), `e2e/uc07-customer-api-live.e2e.test.tsx` (live, throwaway MySQL schema).
