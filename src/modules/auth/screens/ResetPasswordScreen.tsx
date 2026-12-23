@@ -66,7 +66,7 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
       {
         onSuccess: () => {
           Alert.alert(
-            "Thành Công 🎉",
+            "Thành Công",
             "Mật khẩu của bạn đã được cập nhật thành công. Vui lòng đăng nhập lại.",
             [
               {
@@ -103,7 +103,7 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
               color={theme.colors.primary}
             />
           </View>
-          <Text style={styles.title}>Đặt Lại Mật Khẩu 🔑</Text>
+          <Text style={styles.title}>Đặt Lại Mật Khẩu</Text>
           <Text style={styles.subtitle}>
             Tạo mật khẩu mới an toàn gồm ít nhất 6 ký tự cho tài khoản của bạn.
           </Text>

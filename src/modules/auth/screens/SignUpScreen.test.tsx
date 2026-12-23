@@ -58,6 +58,13 @@ describe("US6: SignUpScreen & OtpVerifyScreen (REG)", () => {
     fireEvent.changeText(getByPlaceholderText("Nhập lại mật khẩu"), "Pass1234");
     fireEvent.press(getByText("Đăng Ký Tài Khoản"));
 
+    // Agreeing to the terms is the guest's own act, never a default.
+    expect(getByText("Bạn cần đồng ý với Điều khoản dịch vụ")).toBeTruthy();
+    expect(postSpy).not.toHaveBeenCalled();
+
+    fireEvent.press(getByText(/Tôi đồng ý với/));
+    fireEvent.press(getByText("Đăng Ký Tài Khoản"));
+
     await waitFor(() => {
       expect(postSpy).toHaveBeenCalledWith("/auth/sign-up", {
         fullName: "Nguyễn Văn An",

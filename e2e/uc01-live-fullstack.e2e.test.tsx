@@ -189,10 +189,11 @@ describeLive("mobile-app UC-01 Live Full-Stack HTTP + MySQL E2E", () => {
     fireEvent.changeText(authTree.getByPlaceholderText("0912345678"), "0912345678");
     fireEvent.changeText(authTree.getByPlaceholderText("Tối thiểu 6 ký tự"), initPass);
     fireEvent.changeText(authTree.getByPlaceholderText("Nhập lại mật khẩu"), initPass);
+    fireEvent.press(authTree.getByText(/Tôi đồng ý với/));
     fireEvent.press(authTree.getByText("Đăng Ký Tài Khoản"));
 
     await waitFor(
-      () => expect(authTree.getByText("Xác Thực Email 📩")).toBeTruthy(),
+      () => expect(authTree.getByText("Xác Thực Email")).toBeTruthy(),
       { timeout: 15000 }
     );
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
@@ -309,7 +310,7 @@ describeLive("mobile-app UC-01 Live Full-Stack HTTP + MySQL E2E", () => {
     fireEvent.press(resetTree.getByText("Gửi Mã Xác Nhận"));
 
     await waitFor(
-      () => expect(resetTree.getByText("Xác Thực Mã OTP 📩")).toBeTruthy(),
+      () => expect(resetTree.getByText("Xác Thực Mã OTP")).toBeTruthy(),
       { timeout: 15000 }
     );
     const resetOtp = dbHelper("get-otp", custEmail, "RESET");
@@ -327,7 +328,7 @@ describeLive("mobile-app UC-01 Live Full-Stack HTTP + MySQL E2E", () => {
     await waitFor(
       () =>
         expect(alertSpy).toHaveBeenCalledWith(
-          "Thành Công 🎉",
+          "Thành Công",
           expect.any(String),
           expect.any(Array)
         ),
@@ -379,7 +380,7 @@ describeLive("mobile-app UC-01 Live Full-Stack HTTP + MySQL E2E", () => {
     const qcGuest = createLiveQueryClient();
     const guestTree = renderAuthStackLive(qcGuest);
     fireEvent.press(guestTree.getByText(/Đăng ký Chủ nhà ngay/));
-    await waitFor(() => expect(guestTree.getByText("Đăng Ký Chủ Nhà 🏡")).toBeTruthy());
+    await waitFor(() => expect(guestTree.getByText("Đăng Ký Chủ Nhà")).toBeTruthy());
 
     fireEvent.changeText(guestTree.getByPlaceholderText("Ví dụ: Nguyễn Văn A"), "Host Live Mobile");
     fireEvent.changeText(guestTree.getByPlaceholderText("nhap.email@example.com"), guestOwnerEmail);

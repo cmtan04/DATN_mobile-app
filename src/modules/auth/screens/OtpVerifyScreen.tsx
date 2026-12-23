@@ -104,7 +104,7 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
         {
           onSuccess: (data) => {
             Alert.alert(
-              "Xác Thực Thành Công 🎉",
+              "Xác Thực Thành Công",
               data.message ||
                 "Email của bạn đã được xác thực. Vui lòng đăng nhập để tiếp tục.",
               [
@@ -173,7 +173,7 @@ export const OtpVerifyScreen: React.FC<Props> = ({ navigation, route }) => {
             />
           </View>
           <Text style={styles.title}>
-            {purpose === "REG" ? "Xác Thực Email 📩" : "Xác Thực Mã OTP 📩"}
+            {purpose === "REG" ? "Xác Thực Email" : "Xác Thực Mã OTP"}
           </Text>
           <Text style={styles.subtitle}>
             Chúng tôi đã gửi mã xác nhận 6 số đến email{"\n"}

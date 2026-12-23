@@ -154,10 +154,11 @@ describe("UC-01 Mobile E2E Navigation Journeys", () => {
     fireEvent.changeText(getByPlaceholderText("0912345678"), "0987654321");
     fireEvent.changeText(getByPlaceholderText("Tối thiểu 6 ký tự"), "Pass1234");
     fireEvent.changeText(getByPlaceholderText("Nhập lại mật khẩu"), "Pass1234");
+    fireEvent.press(getByText(/Tôi đồng ý với/));
     fireEvent.press(getByText("Đăng Ký Tài Khoản"));
 
     await waitFor(() => {
-      expect(getByText("Xác Thực Email 📩")).toBeTruthy();
+      expect(getByText("Xác Thực Email")).toBeTruthy();
     });
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
 
@@ -205,7 +206,7 @@ describe("UC-01 Mobile E2E Navigation Journeys", () => {
     );
     fireEvent.press(getByText("Gửi Mã Xác Nhận"));
 
-    await waitFor(() => expect(getByText("Xác Thực Mã OTP 📩")).toBeTruthy());
+    await waitFor(() => expect(getByText("Xác Thực Mã OTP")).toBeTruthy());
     fireEvent.changeText(getByTestId("otp-input-0"), "998877");
     fireEvent.press(getByText("Xác Thực OTP"));
 
@@ -456,7 +457,7 @@ describe("UC-01 Mobile E2E Navigation Journeys", () => {
     const { getByText, getByPlaceholderText } = renderAuthFlowE2E(qc);
 
     fireEvent.press(getByText(/Đăng ký Chủ nhà ngay/));
-    await waitFor(() => expect(getByText("Đăng Ký Chủ Nhà 🏡")).toBeTruthy());
+    await waitFor(() => expect(getByText("Đăng Ký Chủ Nhà")).toBeTruthy());
 
     fireEvent.changeText(getByPlaceholderText("Ví dụ: Nguyễn Văn A"), "Nguyễn Host");
     fireEvent.changeText(getByPlaceholderText("nhap.email@example.com"), "newowner@stayhub.vn");
