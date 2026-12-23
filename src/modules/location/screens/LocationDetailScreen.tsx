@@ -80,13 +80,13 @@ export const LocationDetailScreen: React.FC<Props> = ({
   const handleOpenMap = () => {
     const address = location?.address;
     if (!address) return;
-    const query =
+    // The name around the coordinates opens Google's own page of the place;
+    // bare coordinates only drop an unnamed pin.
+    const path =
       address.lat && address.lng
-        ? `${address.lat},${address.lng}`
-        : address.fullAddress;
-    Linking.openURL(
-      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
-    ).catch(() =>
+        ? `${encodeURIComponent(location.name)}/@${address.lat},${address.lng},17z`
+        : encodeURIComponent(address.fullAddress);
+    Linking.openURL(`https://www.google.com/maps/search/${path}`).catch(() =>
       Alert.alert("Không thể mở Google Maps", "Vui lòng thử lại sau.")
     );
   };
