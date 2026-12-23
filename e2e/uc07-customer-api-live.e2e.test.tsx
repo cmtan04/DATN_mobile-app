@@ -22,6 +22,7 @@ import { MyBookingsScreen } from "@/modules/user/screens/MyBookingsScreen";
 import { NotificationsScreen } from "@/modules/user/screens/NotificationsScreen";
 import * as mobileApi from "@/shared/api/axiosClient";
 import { useNotificationStream } from "@/shared/hooks/useNotificationStream";
+import { resolveNotificationNavigationTarget } from "@/shared/utils/notificationNavigation";
 import { userService } from "@/modules/user/services/userService";
 import { useAuthStore } from "@/shared/stores/authStore";
 
@@ -417,6 +418,11 @@ describeLive("Customer API sync against a real backend", () => {
       await host.patch(`/owner/questions/${asked.id}/answer`, { answer: "Có, miễn phí." }, { headers });
 
       await waitFor(() => expect(items()).toBe(before + 1), SLOW);
+      const [newest] = (await userService.getMyNotifications()).items;
+      expect(resolveNotificationNavigationTarget(newest)).toEqual({
+        screen: "LocationDetail",
+        params: { locationId: fixture.locationId },
+      });
 
       await act(() => useAuthStore.getState().logout());
       expect(StreamingXhr.live.size).toBe(0);

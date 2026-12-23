@@ -1,9 +1,10 @@
-import { NavigationProp } from "@react-navigation/native";
+import { NavigationProp, StackActions } from "@react-navigation/native";
 import { RootStackParamList } from "@/app/navigation/types";
 
 export type NotificationNavigationTarget =
   | { screen: "BookingTicket"; params: { bookingCode: string } }
   | { screen: "MyBookings"; params: { refreshedAt: number } }
+  | { screen: "LocationDetail"; params: { locationId: number } }
   | { screen: "OwnerRequest" }
   | { screen: "Notifications" };
 
@@ -47,11 +48,17 @@ export const resolveNotificationNavigationTarget = (
     return { screen: "OwnerRequest" };
   }
 
+  // A number in the list, text in a push message.
+  const locationId = Number(record.locationId);
+  if (Number.isSafeInteger(locationId) && locationId > 0) {
+    return { screen: "LocationDetail", params: { locationId } };
+  }
+
   return { screen: "Notifications" };
 };
 
 export const openNotificationTarget = (
-  navigation: Pick<NavigationProp<RootStackParamList>, "navigate">,
+  navigation: Pick<NavigationProp<RootStackParamList>, "navigate" | "dispatch">,
   target: NotificationNavigationTarget
 ): void => {
   switch (target.screen) {
@@ -59,6 +66,9 @@ export const openNotificationTarget = (
       return navigation.navigate("BookingTicket", target.params);
     case "MyBookings":
       return navigation.navigate("MyBookings", target.params);
+    case "LocationDetail":
+      // A new screen loads the latest reviews and keeps no dates chosen for another place.
+      return navigation.dispatch(StackActions.push("LocationDetail", target.params));
     default:
       return navigation.navigate(target.screen);
   }

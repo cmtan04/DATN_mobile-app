@@ -27,18 +27,16 @@ const pageOf = (
 });
 
 const onSignIn = jest.fn();
-const renderSection = (isOwner = false) =>
+const makeClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { gcTime: 0 },
+    },
+  });
+const renderSection = (isOwner = false, client = makeClient()) =>
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: {
-            queries: { retry: false, gcTime: 0 },
-            mutations: { gcTime: 0 },
-          },
-        })
-      }
-    >
+    <QueryClientProvider client={client}>
       <LocationQuestionsSection locationId={12} isOwner={isOwner} onSignIn={onSignIn} />
     </QueryClientProvider>
   );
@@ -54,6 +52,25 @@ const signIn = (isAuthenticated: boolean) =>
   );
 
 describe("LocationQuestionsSection", () => {
+  it("loads the newest answers when opened again, even from a fresh cache", async () => {
+    signIn(true);
+    jest
+      .spyOn(questionService, "getLocationQuestions")
+      .mockResolvedValueOnce(pageOf([makeQuestion({ answer: null, isMine: true })]))
+      .mockResolvedValue(pageOf([makeQuestion({ isMine: true })]));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 300_000 } },
+    });
+    renderSection(false, client);
+    expect(await screen.findByText("Có bếp không?")).toBeTruthy();
+    expect(screen.queryByText("Có, đủ dụng cụ.")).toBeNull();
+    screen.unmount();
+
+    renderSection(false, client);
+    expect(await screen.findByText("Có, đủ dụng cụ.")).toBeTruthy();
+    client.clear();
+  });
+
   beforeEach(() => {
     jest.restoreAllMocks();
     onSignIn.mockClear();

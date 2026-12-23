@@ -68,7 +68,8 @@ Pure union describing resolved destination when user taps an OS push notificatio
 - `{ screen: "BookingTicket"; params: { bookingCode: string } }` — strictly when `type === "PAYMENT_SUCCEEDED"` and `data.bookingCode` is a trimmed non-empty string.
 - `{ screen: "MyBookings" }` — when `type` is `"BOOKING_CREATED"`, `"BOOKING_CANCELLED"`, `"HOLD_EXPIRED"`, or `"REFUND_REQUESTED"`.
 - `{ screen: "OwnerRequest" }` — when `type` is `"OWNER_APPLICATION_DECIDED"`.
-- `{ screen: "Notifications" }` — default fallback for all other authenticated notifications (`"REVIEW_REPLIED"`, `"OWNER_APPLICATION_SUBMITTED"`, unknown/unspecified types, or missing `bookingCode`).
+- `{ screen: "LocationDetail"; params: { locationId: number } }` — for any other type that carries a positive `locationId` (`"QUESTION_ANSWERED"`, `"REVIEW_REPLIED"`); pushed as a new screen. *(Added `2026-12-24`)*
+- `{ screen: "Notifications" }` — default fallback for all other authenticated notifications (`"OWNER_APPLICATION_SUBMITTED"`, unknown/unspecified types, or a missing `bookingCode` or `locationId`).
 - When `!isAuthenticated`, push taps route to `Auth` (`{ screen: "SignIn" }`) rather than protected screens.
 
 ## State Transitions
