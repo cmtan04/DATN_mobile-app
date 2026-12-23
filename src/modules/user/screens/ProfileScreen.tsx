@@ -111,11 +111,11 @@ export const ProfileScreen: React.FC = () => {
       </View>
 
       {/* Trips */}
-      <Text style={styles.groupTitle}>Chuyến đi & Yêu thích</Text>
+      <Text style={styles.groupTitle}>Đặt phòng & Yêu thích</Text>
       <View style={styles.menuGroup}>
         <MenuItem
           icon="calendar-outline"
-          label="Chuyến đi của tôi"
+          label="Lịch sử đặt phòng"
           onPress={() => navigation.navigate("MyBookings")}
         />
         <MenuItem

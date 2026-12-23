@@ -21,7 +21,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Chính sách hủy phòng và hoàn tiền như thế nào?",
-    a: "Bạn có thể hủy phòng tại mục Chuyến đi của tôi. Hoàn 100% tiền cọc khi hủy trước 72 giờ nhận phòng, 50% từ 24 đến dưới 72 giờ, và 0% dưới 24 giờ.",
+    a: "Bạn có thể hủy phòng tại mục Lịch sử đặt phòng. Hoàn 100% tiền cọc khi hủy trước 72 giờ nhận phòng, 50% từ 24 đến dưới 72 giờ, và 0% dưới 24 giờ.",
   },
   {
     q: "Tôi muốn đăng ký làm Chủ nhà thì làm thế nào?",
