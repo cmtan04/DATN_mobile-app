@@ -164,6 +164,8 @@ export interface NotificationItem {
   message: string;
   userId: number;
   type?: NotificationType | (string & {});
+  bookingCode?: string | null;
+  locationId?: number | null;
   isRead: boolean;
   createdAt: string;
   updatedAt: string;

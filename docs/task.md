@@ -72,3 +72,7 @@
   - All seven live files passed, `15/15` tests, on throwaway MySQL schemas: hourly booking from the new grid and a notification through the live stream included.
   - `uc02` to `uc07` take the backend folder from `BE_DATN_DIR`, so a build of `develop` can be tested without switching the main checkout. `uc01` still needs its own server on port 8089.
   - Left: receive a real notification on the Android emulator, signed in.
+- [x] **Answered questions and review replies open their place** (`2026-12-24`, branch `fix/notification-links`)
+  - In the list; an answered question also from its push message (the backend sends no push for a review reply). The place opens as a new screen, so its answers and reviews are current.
+  - A review reply needs the `be-datn` branch `fix/review-reply-location`, which sends `locationId` with it. Older notifications without it stay on the list.
+  - Verified: typecheck `0`, unit and mocked E2E `343/343`, live `uc07` `7/7`, independent review `0` blockers. Not tapped on an emulator.

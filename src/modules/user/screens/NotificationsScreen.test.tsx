@@ -24,6 +24,11 @@ const StubMyBookings = ({
 }: {
   route: { params?: { refreshedAt?: number } };
 }) => <Text>{`MY_BOOKINGS ${typeof route.params?.refreshedAt}`}</Text>;
+const StubLocationDetail = ({
+  route,
+}: {
+  route: { params: { locationId: number } };
+}) => <Text>{`LOCATION ${route.params.locationId}`}</Text>;
 const StubOwnerRequest = () => <Text>OWNER_REQUEST</Text>;
 
 const makeNotification = (overrides: Partial<NotificationItem> = {}): NotificationItem => ({
@@ -55,6 +60,7 @@ const renderNotifications = (qc: QueryClient) =>
           <Stack.Screen name="Auth" component={StubAuth} />
           <Stack.Screen name="MyBookings" component={StubMyBookings} />
           <Stack.Screen name="OwnerRequest" component={StubOwnerRequest} />
+          <Stack.Screen name="LocationDetail" component={StubLocationDetail} />
         </Stack.Navigator>
       </NavigationContainer>
     </QueryClientProvider>
@@ -332,11 +338,13 @@ describe("NotificationsScreen destinations", () => {
   });
 
   it.each([
-    ["REFUND_DECIDED", false, "MY_BOOKINGS number"],
-    ["NO_SHOW_DECIDED", true, "MY_BOOKINGS number"],
-    ["OWNER_APPLICATION_DECIDED", true, "OWNER_REQUEST"],
-  ])("opens the destination of %s (already read: %p)", async (type, isRead, destination) => {
-    const item = makeNotification({ id: 61, type, isRead, title: "Mở màn" });
+    ["REFUND_DECIDED", false, "MY_BOOKINGS number", null],
+    ["NO_SHOW_DECIDED", true, "MY_BOOKINGS number", null],
+    ["OWNER_APPLICATION_DECIDED", true, "OWNER_REQUEST", null],
+    ["QUESTION_ANSWERED", false, "LOCATION 42", 42],
+    ["REVIEW_REPLIED", true, "LOCATION 42", 42],
+  ])("opens the destination of %s (already read: %p)", async (type, isRead, destination, locationId) => {
+    const item = makeNotification({ id: 61, type, isRead, title: "Mở màn", locationId });
     jest
       .spyOn(axiosClient, "get")
       .mockResolvedValue({ data: { items: [item], unreadCount: 1 } } as never);

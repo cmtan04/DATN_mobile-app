@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import { render, waitFor, act } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { NavigationContainerRefWithCurrent } from "@react-navigation/native";
+import { NavigationContainerRefWithCurrent, StackActions } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
 import { RootStackParamList } from "@/app/navigation/types";
 import { useAuthStore } from "@/shared/stores/authStore";
@@ -36,8 +36,10 @@ const createNavRef = (ready = true) => {
     current: null,
     isReady,
     navigate,
+    dispatch: jest.fn(),
   } as unknown as NavigationContainerRefWithCurrent<RootStackParamList> & {
     navigate: jest.Mock;
+    dispatch: jest.Mock;
     isReady: jest.Mock;
   };
 };
@@ -235,6 +237,19 @@ describe("usePushNotifications UC-02.4", () => {
     expect(navRef.navigate).toHaveBeenCalledWith("MyBookings", {
       refreshedAt: expect.any(Number),
     });
+
+    // An answered question -> its place; push data is always text
+    responseCb?.({
+      notification: {
+        request: {
+          identifier: "tap-question",
+          content: { data: { type: "QUESTION_ANSWERED", locationId: "42" } },
+        },
+      },
+    });
+    expect(navRef.dispatch).toHaveBeenCalledWith(
+      StackActions.push("LocationDetail", { locationId: 42 })
+    );
 
     // Unauthenticated tap -> Auth SignIn
     act(() => {

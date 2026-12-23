@@ -11,6 +11,8 @@ export const useLocationQuestions = (locationId: number, userId: number | null) 
     queryFn: ({ pageParam }) =>
       questionService.getLocationQuestions(locationId, pageParam),
     initialPageParam: 1,
+    // A guest often opens the place from "your question was answered".
+    refetchOnMount: "always",
     getNextPageParam: ({ meta }) =>
       meta.page < meta.totalPages ? meta.page + 1 : undefined,
   });

@@ -1,5 +1,9 @@
-import { describe, it, expect } from "@jest/globals";
-import { resolveNotificationNavigationTarget } from "./notificationNavigation";
+import { describe, it, expect, jest } from "@jest/globals";
+import { StackActions } from "@react-navigation/native";
+import {
+  openNotificationTarget,
+  resolveNotificationNavigationTarget,
+} from "./notificationNavigation";
 
 /** The timestamp makes an already open list reload. */
 const BOOKING_LIST = {
@@ -62,6 +66,38 @@ describe("resolveNotificationNavigationTarget", () => {
     expect(resolveNotificationNavigationTarget({ type })).toEqual({
       screen: "Notifications",
     });
+  });
+
+  // The list sends a number, a push message sends text.
+  it.each([
+    ["QUESTION_ANSWERED", 42],
+    ["REVIEW_REPLIED", "42"],
+  ])("routes %s with locationId %p to its place", (type, locationId) => {
+    expect(resolveNotificationNavigationTarget({ type, locationId })).toEqual({
+      screen: "LocationDetail",
+      params: { locationId: 42 },
+    });
+  });
+
+  it.each([null, 0, -1, 1.5, "", "abc", {}])(
+    "keeps QUESTION_ANSWERED with locationId %p on the notification list",
+    (locationId) => {
+      expect(
+        resolveNotificationNavigationTarget({ type: "QUESTION_ANSWERED", locationId })
+      ).toEqual({ screen: "Notifications" });
+    }
+  );
+
+  it("opens a place as a new screen, even over another open place", () => {
+    const navigation = { navigate: jest.fn(), dispatch: jest.fn() };
+    openNotificationTarget(navigation as never, {
+      screen: "LocationDetail",
+      params: { locationId: 42 },
+    });
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(navigation.dispatch).toHaveBeenCalledWith(
+      StackActions.push("LocationDetail", { locationId: 42 })
+    );
   });
 
   it("falls back to Notifications for REVIEW_REPLIED, OWNER_APPLICATION_SUBMITTED, unknown, or malformed data", () => {
