@@ -32,6 +32,7 @@ import {
   BookingPrefillParams,
 } from "../components/AvailabilityCheckerCard";
 import { LocationCard } from "../components/LocationCard";
+import { LocationQuestionsSection } from "../components/LocationQuestionsSection";
 import { LocationReviewsSection } from "../components/LocationReviewsSection";
 
 type Props = NativeStackScreenProps<RootStackParamList, "LocationDetail">;
@@ -419,6 +420,12 @@ export const LocationDetailScreen: React.FC<Props> = ({
             </View>
           </View>
         )}
+
+        <LocationQuestionsSection
+          locationId={location.id}
+          isOwner={isOwner}
+          onSignIn={() => navigation.navigate("Auth", { screen: "SignIn" })}
+        />
 
         {/* 6b. Reviews (UC-06) */}
         <LocationReviewsSection
