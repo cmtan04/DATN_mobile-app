@@ -228,6 +228,11 @@ describe("UC-03 Mobile Location Discovery Offline E2E", () => {
           },
         } as never;
       }
+      if (url === "/location-questions/location/12") {
+        return {
+          data: { data: [], meta: { page: 1, limit: 10, total: 0, totalPages: 0 } },
+        } as never;
+      }
       if (url === "/locations/12/related") {
         return { data: { data: [], meta: { page: 1, limit: 10, total: 0, totalPages: 1 } } } as never;
       }

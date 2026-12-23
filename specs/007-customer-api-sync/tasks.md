@@ -75,14 +75,14 @@ description: "Task list for customer API sync"
 
 ### Tests for User Story 3
 
-- [ ] T019 [P] [US3] Test khách vãng lai, gửi thành công, giữ nội dung khi lỗi, câu đang chờ, tải thêm, chặn gửi trùng, lỗi tải, chủ địa điểm trong src/modules/location/components/LocationQuestionsSection.test.tsx
-- [ ] T020 [P] [US3] Sửa test trang địa điểm: không còn số điện thoại, có ghi chú 72 giờ và mục hỏi đáp, thêm `QueryClientProvider`, trong src/modules/location/screens/LocationDetailScreen.test.tsx; thêm API hỏi đáp giả vào e2e/uc03-location-discovery.e2e.test.tsx
+- [X] T019 [P] [US3] Test khách vãng lai, gửi thành công, giữ nội dung khi lỗi, câu đang chờ, tải thêm, chặn gửi trùng, lỗi tải, chủ địa điểm trong src/modules/location/components/LocationQuestionsSection.test.tsx
+- [X] T020 [P] [US3] Sửa test trang địa điểm: không còn số điện thoại, có ghi chú 72 giờ và mục hỏi đáp, thêm `QueryClientProvider`, trong src/modules/location/screens/LocationDetailScreen.test.tsx; thêm API hỏi đáp giả vào e2e/uc03-location-discovery.e2e.test.tsx
 
 ### Implementation for User Story 3
 
-- [ ] T021 [US3] Viết src/modules/location/services/questionService.ts và src/modules/location/hooks/useQuestionQueries.ts, khóa cache gồm địa điểm và người dùng
-- [ ] T022 [US3] Viết src/modules/location/components/LocationQuestionsSection.tsx theo data-model.md `LocationQuestion.content`, data-model.md `LocationQuestion.answer`, data-model.md `LocationQuestion.answeredAt`, data-model.md `LocationQuestion.asker`
-- [ ] T023 [US3] Gắn mục hỏi đáp, bỏ số điện thoại, thêm ghi chú 72 giờ ở src/modules/location/screens/LocationDetailScreen.tsx; bỏ `LocationOwner.phoneNumber` ở src/shared/types/location.ts và dữ liệu giả liên quan
+- [X] T021 [US3] Viết src/modules/location/services/questionService.ts và src/modules/location/hooks/useQuestionQueries.ts, khóa cache gồm địa điểm và người dùng
+- [X] T022 [US3] Viết src/modules/location/components/LocationQuestionsSection.tsx theo data-model.md `LocationQuestion.content`, data-model.md `LocationQuestion.answer`, data-model.md `LocationQuestion.answeredAt`, data-model.md `LocationQuestion.asker`
+- [X] T023 [US3] Gắn mục hỏi đáp, bỏ số điện thoại, thêm ghi chú 72 giờ ở src/modules/location/screens/LocationDetailScreen.tsx; bỏ `LocationOwner.phoneNumber` ở src/shared/types/location.ts và dữ liệu giả liên quan
 
 **Checkpoint**: Hỏi đáp dùng được độc lập.
 

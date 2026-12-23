@@ -1,13 +1,15 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
 import { ScrollView } from "react-native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render as renderUi, screen } from "@testing-library/react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LocationDetailScreen } from "./LocationDetailScreen";
 import {
   useLocationDetailQuery,
   useRelatedLocationsQuery,
 } from "../hooks/useLocationQueries";
 import { useAuthStore } from "@/shared/stores/authStore";
+import { questionService } from "../services/questionService";
 
 jest.mock("../hooks/useLocationQueries", () => ({
   useLocationDetailQuery: jest.fn(),
@@ -37,6 +39,15 @@ jest.mock("../components/LocationCard", () => ({
   LocationCard: () => null,
 }));
 
+const render = (ui: React.ReactElement) =>
+  renderUi(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } })}
+    >
+      {ui}
+    </QueryClientProvider>
+  );
+
 const mockNavigation = {
   goBack: jest.fn(),
   navigate: jest.fn(),
@@ -46,6 +57,10 @@ const mockNavigation = {
 describe("LocationDetailScreen", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(questionService, "getLocationQuestions").mockResolvedValue({
+      data: [],
+      meta: { page: 1, limit: 10, total: 0, totalPages: 0 },
+    });
     (useAuthStore as unknown as jest.Mock<any>).mockReturnValue({
       user: { id: 99, role: "USER" },
       isAuthenticated: true,
@@ -108,6 +123,7 @@ describe("LocationDetailScreen", () => {
 
     expect(screen.getByText(/Trần Thị Minh/)).toBeTruthy();
     expect(screen.getByText(/72 giờ trước giờ nhận phòng/)).toBeTruthy();
+    expect(screen.getByText("Hỏi đáp với chủ phòng")).toBeTruthy();
     expect(screen.getByText("4 phòng")).toBeTruthy();
     expect(screen.getByText(/Tối thiểu 2 giờ/)).toBeTruthy();
   });
