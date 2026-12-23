@@ -131,7 +131,7 @@ description: "Task list for customer API sync"
 - [X] T038 Viết e2e/helpers/uc07-live-backend.cjs (schema tạm, tài khoản `e2e-*`, tự xóa) và e2e/uc07-customer-api-live.e2e.test.tsx theo 5 kịch bản live
 - [X] T039 Chạy toàn bộ quickstart.md, gồm lại các bài live `uc01`–`uc06`; sửa hết lỗi
 - [X] T040 Kiểm nhãn trình đọc màn hình, vùng chạm 44 điểm, không lưu và không ghi nhật ký số tài khoản trong các component mới (FR-018, FR-019)
-- [ ] T041 Cập nhật docs/usecase-audit.md, docs/gap-analysis.md và docs/task.md
+- [X] T041 Cập nhật docs/usecase-audit.md, docs/gap-analysis.md và docs/task.md
 
 ## Dependencies & Execution Order
 
@@ -153,3 +153,10 @@ description: "Task list for customer API sync"
 ## Phase 9: Convergence
 
 - [X] T042 Thêm gợi ý liên hệ hỗ trợ vào vé khi chủ phòng chưa có số, ở src/modules/booking/components/TicketHostContact.tsx per US4/AC3 (partial)
+
+## Phase 10: Review fixes
+
+- [X] T043 Ẩn số chủ phòng khi vé ngoại tuyến đang mở qua giờ trả phòng, và tải lại vé khi app được mở lại, ở TicketHostContact.tsx và BookingTicketScreen.tsx per FR-012
+- [X] T044 Xóa vé đã lưu khi danh sách đơn cho biết đơn không còn hiệu lực, ở useBookingQueries.ts và ticketUtils.ts per SC-004
+- [X] T045 Không giữ vé được lưu sau khi phiên đã xóa, ở secureStore.ts và BookingTicketScreen.tsx per FR-013
+- [X] T046 Dùng đúng chữ trên nút và nhãn theo đặc tả; hạn giữ chỗ theo giờ Việt Nam per US1/AC3, US3/AC1, US3/AC2, US4/AC2

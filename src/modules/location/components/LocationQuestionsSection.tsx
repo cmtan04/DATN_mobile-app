@@ -93,7 +93,7 @@ export const LocationQuestionsSection: React.FC<LocationQuestionsSectionProps> =
           </TouchableOpacity>
         </View>
       ) : (
-        <LinkButton label="Đăng nhập để đặt câu hỏi" onPress={onSignIn} />
+        <LinkButton label="Hỏi chủ phòng" onPress={onSignIn} />
       )}
 
       {questions.map((q) => (
@@ -110,7 +110,7 @@ export const LocationQuestionsSection: React.FC<LocationQuestionsSectionProps> =
               <Text style={styles.hint}>{formatVnDateTime(q.answeredAt)}</Text>
             </View>
           ) : (
-            <Text style={styles.hint}>Đang chờ chủ phòng trả lời</Text>
+            <Text style={styles.hint}>Đang chờ trả lời</Text>
           )}
         </View>
       ))}

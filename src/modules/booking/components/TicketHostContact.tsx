@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
@@ -9,13 +9,28 @@ import { hostContactOf } from "../utils/ticketUtils";
 interface TicketHostContactProps {
   ticket: BookingTicketResponse;
   isOffline: boolean;
+  /** The opening time passed while the ticket was on screen: load the number. */
+  onOpened: () => void;
 }
 
 export const TicketHostContact: React.FC<TicketHostContactProps> = ({
   ticket,
   isOffline,
+  onOpened,
 }) => {
-  const contact = hostContactOf(ticket, isOffline);
+  // The screen can stay open past check-out, so look at the clock again regularly.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const isOpen = now >= Date.parse(ticket.contactOpensAt ?? "");
+  const wasOpen = useRef(isOpen);
+  useEffect(() => {
+    if (isOpen && !wasOpen.current) onOpened();
+    wasOpen.current = isOpen;
+  }, [isOpen, onOpened]);
+  const contact = hostContactOf(ticket, isOffline, now);
   if (contact.kind === "hidden") return null;
 
   return (
@@ -36,7 +51,7 @@ export const TicketHostContact: React.FC<TicketHostContactProps> = ({
           accessibilityLabel={`Gọi chủ phòng ${contact.phone}`}
         >
           <Ionicons name="call" size={18} color={theme.colors.surface} />
-          <Text style={styles.callText}>{contact.phone}</Text>
+          <Text style={styles.callText}>{`Gọi chủ phòng ${contact.phone}`}</Text>
         </TouchableOpacity>
       ) : (
         <Text style={styles.hint}>

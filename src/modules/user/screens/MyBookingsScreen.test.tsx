@@ -256,7 +256,7 @@ describe("MyBookingsScreen refunds", () => {
     expect(await screen.findByText(/Đã từ chối hoàn tiền/)).toBeTruthy();
     expect(screen.getByText("Lý do từ chối: Đã nhận phòng")).toBeTruthy();
     expect(screen.getByText("Quản trị viên đã hủy đơn: Phòng gặp sự cố")).toBeTruthy();
-    expect(screen.queryByText("Cập nhật tài khoản")).toBeNull();
+    expect(screen.queryByText("Cập nhật tài khoản nhận tiền")).toBeNull();
     fireEvent.press(screen.getByText("Zalo hỗ trợ: 0912345678"));
     expect(open).toHaveBeenCalledWith("https://zalo.me/0912345678");
   });
@@ -279,7 +279,7 @@ describe("MyBookingsScreen refunds", () => {
       .mockResolvedValue({ bookingCode: "BK-10", refundStatus: "PENDING" });
     renderScreen();
     fireEvent.press(await screen.findByText("Tải thêm"));
-    fireEvent.press(await screen.findByText("Cập nhật tài khoản"));
+    fireEvent.press(await screen.findByText("Cập nhật tài khoản nhận tiền"));
     expect(await screen.findByText("Lý do: Sai tên")).toBeTruthy();
     await fillAccount();
     fireEvent.press(screen.getByLabelText("Gửi tài khoản nhận tiền"));
@@ -297,11 +297,11 @@ describe("MyBookingsScreen refunds", () => {
     renderScreen();
     fireEvent.press(await screen.findByText("Xem chi tiết"));
     const sheet = within(screen.getByTestId("booking-detail"));
-    fireEvent.press(sheet.getByText("Cập nhật tài khoản"));
+    fireEvent.press(sheet.getByText("Cập nhật tài khoản nhận tiền"));
     expect(screen.queryByTestId("booking-detail")).toBeNull();
-    expect(screen.queryByText("Cập nhật tài khoản nhận tiền")).toBeNull();
+    expect(screen.queryByText("Tài khoản nhận tiền hoàn")).toBeNull();
     finishSheetDismissal();
-    expect(await screen.findByText("Cập nhật tài khoản nhận tiền")).toBeTruthy();
+    expect(await screen.findByText("Tài khoản nhận tiền hoàn")).toBeTruthy();
   });
 });
 
@@ -386,6 +386,74 @@ describe("MyBookingsScreen freshness and hours", () => {
     fireEvent.press(screen.getByText("Xác nhận hủy phòng"));
     await waitFor(() => expect(removeTicket).toHaveBeenCalledWith("BK-9"));
     expect(Alert.alert).toHaveBeenCalledWith("Đã hủy đơn", expect.any(String));
+  });
+
+  it("forgets saved tickets of bookings the list shows as over", async () => {
+    const removeTicket = jest.spyOn(ticketCache, "remove").mockResolvedValue();
+    jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(
+      listOf([
+        makeBooking({ id: 1, bookingCode: "BK-GONE", status: 3 }),
+        makeBooking({ id: 2, bookingCode: "BK-LIVE", status: 2 }),
+        makeBooking({ id: 3, bookingCode: "BK-NOSHOW", status: 6 }),
+      ])
+    );
+    renderScreen();
+    await screen.findByText("#BK-GONE");
+    expect(removeTicket).toHaveBeenCalledWith("BK-GONE", "BK-NOSHOW");
+  });
+
+  it.each([
+    ["forgets", 400, 1],
+    ["keeps", 200, 0],
+  ])(
+    "%s the saved ticket of a booking that left a filtered list when the server answers %i",
+    async (_verb, status, removals) => {
+      const removeTicket = jest.spyOn(ticketCache, "remove").mockResolvedValue();
+      jest.spyOn(ticketCache, "savedCodes").mockResolvedValue(["BK-LEFT"]);
+      const getTicket = jest.spyOn(bookingService, "getBookingTicket");
+      if (status === 200) getTicket.mockResolvedValue({} as never);
+      else getTicket.mockRejectedValue({ response: { status } });
+      jest
+        .spyOn(bookingService, "getMyBookings")
+        .mockResolvedValueOnce(
+          listOf([
+            makeBooking({ id: 1, bookingCode: "BK-LEFT", status: 2 }),
+            makeBooking({ id: 2, bookingCode: "BK-UNSAVED", status: 2 }),
+          ])
+        )
+        .mockResolvedValue(
+          listOf([makeBooking({ id: 3, bookingCode: "BK-STAYS", status: 2 })])
+        );
+      const { setParams } = renderScreen();
+      await screen.findByText("#BK-LEFT");
+      setParams({ refreshedAt: 5 });
+      expect(await screen.findByText("#BK-STAYS")).toBeTruthy();
+      expect(screen.queryByText("#BK-LEFT")).toBeNull();
+      await waitFor(() => expect(getTicket).toHaveBeenCalledTimes(1));
+      expect(getTicket).toHaveBeenCalledWith("BK-LEFT");
+      expect(removeTicket).toHaveBeenCalledTimes(removals);
+    }
+  );
+
+  it("checks the saved ticket after a cancel the server refused", async () => {
+    const removeTicket = jest.spyOn(ticketCache, "remove").mockResolvedValue();
+    jest.spyOn(ticketCache, "savedCodes").mockResolvedValue(["BK-9"]);
+    jest
+      .spyOn(bookingService, "getBookingTicket")
+      .mockRejectedValue({ response: { status: 400 } });
+    jest
+      .spyOn(bookingService, "getMyBookings")
+      .mockResolvedValue(listOf([makeBooking({ status: 2, paymentStatus: 0 })]));
+    jest
+      .spyOn(paymentService, "cancelBooking")
+      .mockRejectedValue({ response: { status: 409, data: {} } });
+    renderScreen();
+    fireEvent.press(await screen.findByText("Hủy đơn"));
+    fireEvent.press(screen.getByText("Xác nhận hủy phòng"));
+    await waitFor(() =>
+      expect(bookingService.getBookingTicket).toHaveBeenCalledWith("BK-9")
+    );
+    await waitFor(() => expect(removeTicket).toHaveBeenLastCalledWith("BK-9"));
   });
 
   it("reloads from page 1 and closes the detail when a notification reopens it", async () => {

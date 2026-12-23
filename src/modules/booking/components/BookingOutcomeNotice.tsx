@@ -64,7 +64,7 @@ export const BookingOutcomeNotice: React.FC<BookingOutcomeNoticeProps> = ({
               {`Lý do cần cập nhật: ${booking.refundBankUpdateReason}`}
             </Text>
           ) : null}
-          <NoticeButton label="Cập nhật tài khoản" onPress={onUpdateAccount} />
+          <NoticeButton label="Cập nhật tài khoản nhận tiền" onPress={onUpdateAccount} />
         </>
       ) : null}
       {refundStatus === "REJECTED" && booking.refundRejectReason ? (
