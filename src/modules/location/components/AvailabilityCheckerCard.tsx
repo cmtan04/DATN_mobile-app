@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -8,21 +9,34 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
-import { bookingService } from "@/modules/booking/services/bookingService";
 import { DateRangeModal } from "@/modules/booking/components/DateRangeModal";
 import {
+  useAvailableRooms,
+  useNightCounts,
+  useRoomCounts,
+} from "@/modules/booking/hooks/useBookingQueries";
+import {
+  CLOSING_HOUR,
+  hourCounts,
+  HourSelection,
+  nextDay,
+  NightSelection,
+  OPENING_HOUR,
+  pickHour,
+  pickNight,
+  RoomCounts,
+} from "@/modules/booking/utils/availabilitySelection";
+import {
   addDays,
+  calculateNights,
   formatDateDisplay,
   formatVnd,
   parseLocalDate,
   toApiDateString,
 } from "@/modules/booking/utils/bookingUtils";
-import {
-  BookingType,
-  GetAvailableRoomsRequest,
-  GetAvailableRoomsResponse,
-} from "@/shared/types/booking";
+import { BookingType, GetAvailableRoomsRequest } from "@/shared/types/booking";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { RoomCountCell } from "./RoomCountCell";
 
 export interface BookingPrefillParams {
   bookingType: BookingType;
@@ -42,7 +56,21 @@ export interface AvailabilityCheckerCardProps {
   onProceedBooking: (prefill: BookingPrefillParams) => void;
 }
 
-const HOUR_PRESETS = [9, 14, 18];
+const STRIP_DAYS = 14;
+const DAY_WIDTH = 64;
+const DAY_GAP = 8;
+const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+const HOURS = Array.from(
+  { length: CLOSING_HOUR - OPENING_HOUR },
+  (_, index) => OPENING_HOUR + index
+);
+
+const formatHour = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
+
+const daysFrom = (start: string, count: number): string[] =>
+  Array.from({ length: count }, (_, index) =>
+    toApiDateString(addDays(parseLocalDate(start), index))
+  );
 
 const buildIsoWindow = (
   baseDateStr: string,
@@ -78,130 +106,123 @@ export const AvailabilityCheckerCard: React.FC<
 }) => {
   const hasHourlyOption = typeof hourlyPrice === "number" && hourlyPrice > 0;
   const hasNightlyOption = !hasHourlyOption || Number(nightlyPrice) > 0;
-  const effectiveMinHours = Math.max(1, minHours ?? 1);
+  const shortestStay = Math.max(1, Math.ceil(minHours ?? 1));
 
   const [wantedType, setWantedType] = useState<BookingType>("NIGHTLY");
   const bookingType: BookingType =
     hasHourlyOption && (wantedType === "HOURLY" || !hasNightlyOption)
       ? "HOURLY"
       : "NIGHTLY";
-  const [startDate, setStartDate] = useState<string>(() =>
-    toApiDateString(addDays(new Date(), 1))
+  const isHourly = bookingType === "HOURLY";
+  const now = new Date();
+  const today = toApiDateString(now);
+
+  const [nights, setNights] = useState<NightSelection>({ start: "", end: "" });
+  const [stripStart, setStripStart] = useState(today);
+  const [hourDate, setHourDate] = useState(() =>
+    now.getHours() + shortestStay >= CLOSING_HOUR ? nextDay(today) : today
   );
-  const [endDate, setEndDate] = useState<string>(() =>
-    toApiDateString(addDays(new Date(), 2))
-  );
-  const [startHour, setStartHour] = useState<number>(9);
-  const [durationHours, setDurationHours] = useState<number>(
-    Math.max(2, effectiveMinHours)
-  );
-  const [roomCount, setRoomCount] = useState<number>(1);
-  const [dateModalVisible, setDateModalVisible] = useState<boolean>(false);
+  const [hours, setHours] = useState<HourSelection | null>(null);
+  const [roomCount, setRoomCount] = useState(1);
+  const [dateModalVisible, setDateModalVisible] = useState(false);
+  const strip = useRef<ScrollView>(null);
 
-  const [isChecking, setIsChecking] = useState<boolean>(false);
-  const [hasChecked, setHasChecked] = useState<boolean>(false);
-  const [result, setResult] = useState<GetAvailableRoomsResponse | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const stripDays = daysFrom(stripStart, STRIP_DAYS);
+  const nightCounts = useNightCounts(locationId, isHourly ? [] : stripDays);
 
-  const latestCheck = useRef(0);
-
-  /** A quote only holds for the time it was asked for, even a late one. */
-  const clearQuote = () => {
-    latestCheck.current += 1;
-    setIsChecking(false);
-    setResult(null);
-    setHasChecked(false);
-    setErrorMessage(null);
-  };
-
-  const hourlyWindow = useMemo(
-    () => buildIsoWindow(startDate, startHour, Math.max(effectiveMinHours, durationHours)),
-    [startDate, startHour, effectiveMinHours, durationHours]
-  );
-
-  const buildRequest = (targetRoomCount: number): GetAvailableRoomsRequest => {
-    if (bookingType === "HOURLY") {
-      return {
-        locationId,
-        bookingType: "HOURLY",
-        startTime: hourlyWindow.startTime,
-        endTime: hourlyWindow.endTime,
-        roomCount: targetRoomCount,
-      };
-    }
-
-    return {
+  const isPastHour = (hour: number) =>
+    Date.parse(buildIsoWindow(hourDate, hour, 1).startTime) < now.getTime();
+  const windowStarts = isHourly
+    ? HOURS.filter((hour) => hour + shortestStay <= CLOSING_HOUR && !isPastHour(hour))
+    : [];
+  const windowCounts = useRoomCounts(
+    windowStarts.map((hour) => ({
       locationId,
-      bookingType: "NIGHTLY",
-      startDate,
-      endDate,
-      roomCount: targetRoomCount,
-    };
-  };
+      bookingType: "HOURLY",
+      ...buildIsoWindow(hourDate, hour, shortestStay),
+    }))
+  );
+  // Windows that already began cannot be booked
+  const windows: RoomCounts = Object.fromEntries(HOURS.map((hour) => [hour, 0]));
+  windowStarts.forEach((hour, index) => {
+    windows[hour] = windowCounts[index];
+  });
+  const roomsByHour = hourCounts(windows, shortestStay);
 
-  const runCheck = async (targetRoomCount: number) => {
-    const check = ++latestCheck.current;
-    setIsChecking(true);
-    setErrorMessage(null);
-    try {
-      const response = await bookingService.getAvailableRooms(
-        buildRequest(targetRoomCount)
-      );
-      if (check !== latestCheck.current) return;
-      setHasChecked(true);
-      setResult(response);
-      if (response.availableRooms > 0 && targetRoomCount > response.availableRooms) {
-        setRoomCount(response.availableRooms);
+  const endDate = nights.end || (nights.start && nextDay(nights.start));
+  const period: Omit<GetAvailableRoomsRequest, "locationId" | "roomCount"> = isHourly
+    ? {
+        bookingType: "HOURLY",
+        ...(hours && buildIsoWindow(hourDate, hours.start, hours.end - hours.start)),
       }
-    } catch (err) {
-      if (check !== latestCheck.current) return;
-      setHasChecked(true);
-      setResult(null);
-      setErrorMessage(
-        extractApiErrorMessage(err, "Không thể kiểm tra phòng trống lúc này.")
-      );
-    } finally {
-      if (check === latestCheck.current) setIsChecking(false);
-    }
-  };
+    : { bookingType: "NIGHTLY", startDate: nights.start, endDate };
+  const isPicked = isHourly ? Boolean(hours) : Boolean(nights.start);
 
-  const handleSelectMode = (nextMode: BookingType) => {
-    setWantedType(nextMode);
-    clearQuote();
-  };
+  const quoteQuery = useAvailableRooms(
+    { locationId, ...period, roomCount },
+    isPicked,
+    30_000
+  );
+  const quote = quoteQuery.data;
+  const freeRooms = quote?.availableRooms ?? 0;
 
-  const handleChangeRoomCount = (delta: number) => {
-    const nextRoomCount = Math.max(1, roomCount + delta);
-    if (nextRoomCount === roomCount) return;
-    setRoomCount(nextRoomCount);
-    if (hasChecked || isChecking) {
-      void runCheck(nextRoomCount);
-    }
-  };
+  useEffect(() => {
+    if (freeRooms > 0 && roomCount > freeRooms) setRoomCount(freeRooms);
+  }, [freeRooms, roomCount]);
 
-  const canProceed =
-    !isOwner && Boolean(result) && (result?.availableRooms ?? 0) > 0;
+  const canProceed = !isOwner && freeRooms >= roomCount;
 
   const handleBookPress = () => {
     if (!canProceed) return;
-    onProceedBooking({
-      bookingType,
-      startDate: bookingType === "NIGHTLY" ? startDate : undefined,
-      endDate: bookingType === "NIGHTLY" ? endDate : undefined,
-      startTime: bookingType === "HOURLY" ? hourlyWindow.startTime : undefined,
-      endTime: bookingType === "HOURLY" ? hourlyWindow.endTime : undefined,
-      roomCount,
+    onProceedBooking({ ...period, bookingType, roomCount });
+  };
+
+  const handleConfirmDates = (start: string, end: string) => {
+    if (isHourly) {
+      setHourDate(start);
+      setHours(null);
+      return;
+    }
+    setNights({ start, end });
+    const index = daysFrom(today, STRIP_DAYS).indexOf(start);
+    setStripStart(index < 0 ? start : today);
+    strip.current?.scrollTo({
+      x: Math.max(0, index) * (DAY_WIDTH + DAY_GAP),
+      animated: false,
     });
   };
 
-  const unitLabel = result?.bookingType === "HOURLY" ? "giờ" : "đêm";
-  const displayTotal = result?.estimatedTotal ?? 0;
-  const displayDeposit =
-    result?.depositAmount ?? Math.round(displayTotal * 0.15);
+  const nightPosition = (day: string) => {
+    if (day === nights.start) return "start";
+    if (day === nights.end) return "end";
+    return day > nights.start && day < nights.end ? "middle" : undefined;
+  };
+  const hourPosition = (hour: number) => {
+    if (!hours || hour < hours.start || hour >= hours.end) return undefined;
+    return hour === hours.start ? "start" : "middle";
+  };
+
+  const hint = isHourly
+    ? !hours
+      ? `Chạm giờ bắt đầu, tối thiểu ${shortestStay} giờ.`
+      : hours.isOpen
+        ? "Chạm giờ cuối để thuê lâu hơn."
+        : "Chạm một giờ để chọn lại."
+    : !nights.start
+      ? "Chạm ngày nhận phòng."
+      : !nights.end
+        ? "Chạm ngày trả phòng, hoặc đặt luôn 1 đêm."
+        : "Chạm một ngày để chọn lại.";
+
+  const periodText = isHourly
+    ? hours &&
+      `${formatHour(hours.start)} → ${formatHour(hours.end)} (${hours.end - hours.start} giờ)`
+    : nights.start &&
+      `${formatDateDisplay(nights.start)} → ${formatDateDisplay(endDate)} (${calculateNights(nights.start, endDate)} đêm)`;
 
   return (
     <View style={styles.card}>
-      <Text style={styles.sectionTitle}>Kiểm tra phòng trống & Tạm tính</Text>
+      <Text style={styles.sectionTitle}>{isHourly ? "Chọn giờ còn phòng" : "Chọn ngày còn phòng"}</Text>
 
       {/* Mode Switch */}
       <View style={styles.modeRow}>
@@ -209,7 +230,7 @@ export const AvailabilityCheckerCard: React.FC<
           testID="availability-mode-nightly"
           disabled={!hasNightlyOption}
           accessibilityState={{ disabled: !hasNightlyOption }}
-          onPress={() => handleSelectMode("NIGHTLY")}
+          onPress={() => setWantedType("NIGHTLY")}
           style={[
             styles.modeTab,
             bookingType === "NIGHTLY" && styles.modeTabActive,
@@ -231,7 +252,7 @@ export const AvailabilityCheckerCard: React.FC<
           testID="availability-mode-hourly"
           disabled={!hasHourlyOption}
           accessibilityState={{ disabled: !hasHourlyOption }}
-          onPress={() => handleSelectMode("HOURLY")}
+          onPress={() => setWantedType("HOURLY")}
           style={[
             styles.modeTab,
             bookingType === "HOURLY" && styles.modeTabActive,
@@ -250,83 +271,74 @@ export const AvailabilityCheckerCard: React.FC<
         </TouchableOpacity>
       </View>
 
-      {/* Date / Time Inputs */}
-      <TouchableOpacity
-        testID="availability-date-btn"
-        onPress={() => setDateModalVisible(true)}
-        style={styles.dateBox}
-      >
-        <Ionicons
-          name="calendar-outline"
-          size={18}
-          color={theme.colors.primary}
-        />
+      <View style={styles.dateRow}>
         <Text style={styles.dateText}>
-          {bookingType === "HOURLY"
-            ? formatDateDisplay(startDate)
-            : `${formatDateDisplay(startDate)} → ${formatDateDisplay(endDate)}`}
+          {isHourly
+            ? `${WEEKDAYS[parseLocalDate(hourDate).getDay()]}, ${formatDateDisplay(hourDate)}`
+            : `Tháng ${parseLocalDate(stripStart).getMonth() + 1}`}
         </Text>
-      </TouchableOpacity>
-      {bookingType === "HOURLY" && (
-        <View style={styles.hourlyControls}>
-          <Text style={styles.subLabel}>
-            Chọn khung giờ (tối thiểu {effectiveMinHours} giờ):
+        <TouchableOpacity
+          testID="availability-date-btn"
+          accessibilityRole="button"
+          onPress={() => setDateModalVisible(true)}
+          style={styles.dateButton}
+        >
+          <Ionicons name="calendar-outline" size={16} color={theme.colors.primary} />
+          <Text style={styles.dateButtonText}>
+            {isHourly ? "Đổi ngày" : "Xem cả tháng"}
           </Text>
-          <View style={styles.chipRow}>
-            {HOUR_PRESETS.map((hour) => {
-              const active = startHour === hour;
-              return (
-                <TouchableOpacity
-                  key={hour}
-                  onPress={() => {
-                    setStartHour(hour);
-                    clearQuote();
-                  }}
-                  style={[styles.presetChip, active && styles.presetChipActive]}
-                >
-                  <Text
-                    style={[
-                      styles.presetText,
-                      active && styles.presetTextActive,
-                    ]}
-                  >
-                    {String(hour).padStart(2, "0")}:00
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-            <View style={styles.durationStepper}>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Giảm số giờ"
-                hitSlop={8}
-                onPress={() => {
-                  setDurationHours((prev) => Math.max(effectiveMinHours, prev - 1));
-                  clearQuote();
-                }}
-                style={styles.smallStepBtn}
-              >
-                <Ionicons name="remove" size={14} color={theme.colors.foreground} />
-              </TouchableOpacity>
-              <Text style={styles.durationValue}>
-                {Math.max(effectiveMinHours, durationHours)}h
-              </Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Tăng số giờ"
-                hitSlop={8}
-                onPress={() => {
-                  setDurationHours((prev) => Math.min(12, prev + 1));
-                  clearQuote();
-                }}
-                style={styles.smallStepBtn}
-              >
-                <Ionicons name="add" size={14} color={theme.colors.foreground} />
-              </TouchableOpacity>
-            </View>
-          </View>
+        </TouchableOpacity>
+      </View>
+
+      {isHourly ? (
+        <View style={styles.hourGrid}>
+          {HOURS.map((hour) => (
+            <RoomCountCell
+              key={hour}
+              testID={`hour-${hour}`}
+              text={formatHour(hour)}
+              spokenText={formatHour(hour)}
+              count={roomsByHour[hour]}
+              isPast={isPastHour(hour)}
+              position={hourPosition(hour)}
+              disabled={pickHour(hours, hour, windows, shortestStay) === hours}
+              onPress={() => setHours(pickHour(hours, hour, windows, shortestStay))}
+              style={styles.hourCell}
+            />
+          ))}
         </View>
+      ) : (
+        <ScrollView
+          ref={strip}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.strip}
+          contentContainerStyle={styles.stripContent}
+        >
+          {stripDays.map((day) => {
+            const date = parseLocalDate(day);
+            return (
+              <RoomCountCell
+                key={day}
+                testID={`day-${day}`}
+                caption={day === today ? "Hôm nay" : WEEKDAYS[date.getDay()]}
+                text={
+                  date.getDate() === 1 && day !== stripStart
+                    ? `1/${date.getMonth() + 1}`
+                    : String(date.getDate())
+                }
+                spokenText={formatDateDisplay(day)}
+                count={nightCounts[day]}
+                position={nightPosition(day)}
+                disabled={pickNight(nights, day, nightCounts) === nights}
+                onPress={() => setNights(pickNight(nights, day, nightCounts))}
+                style={styles.dayCell}
+              />
+            );
+          })}
+        </ScrollView>
       )}
+      <Text style={styles.hint}>{hint}</Text>
 
       {/* Room Count Stepper */}
       <View style={styles.roomRow}>
@@ -337,7 +349,7 @@ export const AvailabilityCheckerCard: React.FC<
             accessibilityLabel="Giảm số phòng"
             hitSlop={6}
             testID="availability-room-minus"
-            onPress={() => handleChangeRoomCount(-1)}
+            onPress={() => setRoomCount(Math.max(1, roomCount - 1))}
             style={styles.stepperBtn}
           >
             <Ionicons name="remove" size={16} color={theme.colors.foreground} />
@@ -350,7 +362,7 @@ export const AvailabilityCheckerCard: React.FC<
             accessibilityLabel="Tăng số phòng"
             hitSlop={6}
             testID="availability-room-plus"
-            onPress={() => handleChangeRoomCount(1)}
+            onPress={() => setRoomCount(roomCount + 1)}
             style={styles.stepperBtn}
           >
             <Ionicons name="add" size={16} color={theme.colors.foreground} />
@@ -358,97 +370,75 @@ export const AvailabilityCheckerCard: React.FC<
         </View>
       </View>
 
-      {/* Check Button */}
-      <TouchableOpacity
-        testID="availability-check-btn"
-        activeOpacity={0.85}
-        onPress={() => void runCheck(roomCount)}
-        disabled={isChecking}
-        style={styles.checkButton}
-      >
-        {isChecking ? (
-          <ActivityIndicator size="small" color="#ffffff" />
-        ) : (
-          <Text style={styles.checkButtonText}>Kiểm tra phòng trống</Text>
-        )}
-      </TouchableOpacity>
-
-      {/* Error Box */}
-      {errorMessage ? (
+      {quoteQuery.isError && !quote ? (
         <View style={styles.errorBanner}>
-          <Text style={styles.errorText}>{errorMessage}</Text>
+          <Text style={styles.errorText}>
+            {extractApiErrorMessage(
+              quoteQuery.error,
+              "Không thể kiểm tra phòng trống lúc này."
+            )}
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => void quoteQuery.refetch()}
+            style={styles.retryButton}
+          >
+            <Text style={styles.dateButtonText}>Thử lại</Text>
+          </TouchableOpacity>
         </View>
       ) : null}
 
-      {/* Result Breakdown */}
-      {result ? (
-        <View style={styles.resultBox}>
-          <Text
-            style={[
-              styles.availabilityStatus,
-              result.availableRooms === 0 && styles.availabilitySoldOut,
-            ]}
-          >
-            {result.availableRooms > 0
-              ? `Còn ${result.availableRooms} phòng trống`
-              : "Hết phòng trống trong thời gian này"}
-          </Text>
-
-          {result.availableRooms > 0 && (
+      <View style={styles.quoteRow}>
+        <View style={styles.quoteInfo} accessibilityLiveRegion="polite">
+          <Text style={styles.quoteText}>{periodText || "Chưa chọn thời gian"}</Text>
+          {isPicked && quoteQuery.isLoading && (
+            <ActivityIndicator
+              size="small"
+              color={theme.colors.primary}
+              style={styles.quoteLoading}
+            />
+          )}
+          {quote && freeRooms === 0 && (
+            <Text style={styles.soldOutText}>Hết phòng trong thời gian này</Text>
+          )}
+          {quote && freeRooms > 0 && (
             <>
-              <View style={styles.breakdownRow}>
-                <Text style={styles.breakdownLabel}>
-                  Đơn giá ({result.durationUnits ?? 1} {unitLabel} ×{" "}
-                  {result.roomCount ?? roomCount} phòng)
-                </Text>
-                <Text style={styles.breakdownValue}>
-                  {formatVnd(result.unitPrice ?? 0)}/{unitLabel}
-                </Text>
-              </View>
-              <View style={styles.breakdownRow}>
-                <Text style={styles.breakdownLabel}>Tổng tiền tạm tính</Text>
-                <Text style={styles.breakdownTotal}>
-                  {formatVnd(displayTotal)}
-                </Text>
-              </View>
-              <View style={styles.breakdownRow}>
-                <Text style={styles.breakdownLabel}>Tiền cọc giữ phòng (15%)</Text>
-                <Text style={styles.depositValue}>
-                  {formatVnd(displayDeposit)}
-                </Text>
-              </View>
+              <Text style={styles.quoteTotal}>{formatVnd(quote.estimatedTotal ?? 0)}</Text>
+              <Text style={styles.quoteText}>
+                Cọc 15%:{" "}
+                {formatVnd(
+                  quote.depositAmount ?? Math.round((quote.estimatedTotal ?? 0) * 0.15)
+                )}
+              </Text>
+              <Text style={styles.quoteText}>{`Còn ${freeRooms} phòng cho cả kỳ`}</Text>
             </>
           )}
         </View>
-      ) : null}
-
-      {/* Action CTA */}
-      <TouchableOpacity
-        testID="availability-book-btn"
-        activeOpacity={0.85}
-        disabled={!canProceed}
-        accessibilityState={{ disabled: !canProceed }}
-        onPress={handleBookPress}
-        style={[styles.bookCta, !canProceed && styles.bookCtaDisabled]}
-      >
-        <Text
-          style={[styles.bookCtaText, !canProceed && styles.bookCtaTextDisabled]}
+        <TouchableOpacity
+          testID="availability-book-btn"
+          accessibilityRole="button"
+          activeOpacity={0.85}
+          disabled={!canProceed}
+          accessibilityState={{ disabled: !canProceed }}
+          onPress={handleBookPress}
+          style={[styles.bookCta, !canProceed && styles.bookCtaDisabled]}
         >
-          Đặt ngay
-        </Text>
-      </TouchableOpacity>
+          <Text
+            style={[styles.bookCtaText, !canProceed && styles.bookCtaTextDisabled]}
+          >
+            Đặt phòng
+          </Text>
+        </TouchableOpacity>
+      </View>
 
       <DateRangeModal
         visible={dateModalVisible}
-        singleDay={bookingType === "HOURLY"}
-        initialStartDate={startDate}
-        initialEndDate={endDate}
+        singleDay={isHourly}
+        locationId={isHourly ? undefined : locationId}
+        initialStartDate={isHourly ? hourDate : nights.start}
+        initialEndDate={isHourly ? nextDay(hourDate) : nights.end}
         onClose={() => setDateModalVisible(false)}
-        onConfirm={(nextStart, nextEnd) => {
-          setStartDate(nextStart);
-          setEndDate(nextEnd);
-          clearQuote();
-        }}
+        onConfirm={handleConfirmDates}
       />
     </View>
   );
@@ -502,73 +492,37 @@ const styles = StyleSheet.create({
   modeTextDisabled: {
     color: theme.colors.mutedForeground,
   },
-  dateBox: {
+  dateRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    padding: 12,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-    marginBottom: theme.spacing.md,
+    justifyContent: "space-between",
   },
   dateText: {
     fontSize: 14,
     fontWeight: "600",
     color: theme.colors.foreground,
   },
-  hourlyControls: {
-    marginBottom: theme.spacing.md,
-    gap: 8,
+  dateButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
-  subLabel: {
+  dateButtonText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: theme.colors.primary,
+  },
+  strip: { marginHorizontal: -theme.spacing.lg },
+  stripContent: { paddingHorizontal: theme.spacing.lg, gap: DAY_GAP },
+  dayCell: { width: DAY_WIDTH },
+  hourGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  hourCell: { flexBasis: "22%", flexGrow: 1 },
+  hint: {
+    marginTop: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
     fontSize: 13,
     color: theme.colors.mutedForeground,
-  },
-  chipRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 8,
-  },
-  presetChip: {
-    minHeight: 40,
-    justifyContent: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.secondary,
-  },
-  presetChipActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  presetText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: theme.colors.foreground,
-  },
-  presetTextActive: {
-    color: "#ffffff",
-  },
-  durationStepper: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginLeft: "auto",
-  },
-  smallStepBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: theme.colors.secondary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  durationValue: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: theme.colors.foreground,
   },
   roomRow: {
     flexDirection: "row",
@@ -603,19 +557,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: theme.colors.foreground,
   },
-  checkButton: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 11,
-    borderRadius: theme.radius.md,
-    alignItems: "center",
-  },
-  checkButtonText: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "700",
-  },
   errorBanner: {
-    marginTop: 10,
+    marginBottom: theme.spacing.md,
     padding: 10,
     borderRadius: theme.radius.md,
     backgroundColor: "#fef2f2",
@@ -625,51 +568,35 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
-  resultBox: {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    gap: 6,
-  },
-  availabilityStatus: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: theme.colors.primary,
-  },
-  availabilitySoldOut: {
-    color: theme.colors.danger,
-  },
-  breakdownRow: {
+  retryButton: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+  quoteRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    gap: theme.spacing.md,
+    paddingTop: theme.spacing.md,
+    borderTopWidth: 1,
+    borderColor: theme.colors.border,
   },
-  breakdownLabel: {
+  quoteInfo: { flex: 1 },
+  quoteLoading: { alignSelf: "flex-start", marginTop: 4 },
+  quoteText: {
     fontSize: 13,
+    lineHeight: 18,
+    fontVariant: ["tabular-nums"],
     color: theme.colors.mutedForeground,
   },
-  breakdownValue: {
-    fontSize: 13,
-    fontWeight: "600",
+  quoteTotal: {
+    ...theme.typography.h3,
+    fontSize: 18,
+    fontVariant: ["tabular-nums"],
     color: theme.colors.foreground,
   },
-  breakdownTotal: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: theme.colors.foreground,
-  },
-  depositValue: {
-    fontSize: 14,
-    fontWeight: "800",
-    color: theme.colors.primary,
-  },
+  soldOutText: { fontSize: 14, fontWeight: "600", color: theme.colors.danger },
   bookCta: {
-    marginTop: 12,
+    minHeight: 48,
+    justifyContent: "center",
     backgroundColor: theme.colors.primary,
-    paddingVertical: 12,
+    paddingHorizontal: theme.spacing.xl,
     borderRadius: theme.radius.md,
     alignItems: "center",
   },
