@@ -4,6 +4,7 @@ import { StyleSheet } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { theme } from "@/app/theme";
+import { bookingKeys } from "@/modules/booking/hooks/useBookingQueries";
 import { bookingService } from "@/modules/booking/services/bookingService";
 import { GetAvailableRoomsRequest } from "@/shared/types/booking";
 import { AvailabilityCheckerCard, AvailabilityCheckerCardProps } from "./AvailabilityCheckerCard";
@@ -45,14 +46,17 @@ describe("AvailabilityCheckerCard", () => {
     jest.restoreAllMocks();
   });
 
-  const renderCard = (props: Partial<AvailabilityCheckerCardProps> = {}) => {
+  const newClient = () =>
+    new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+  const renderCard = (
+    props: Partial<AvailabilityCheckerCardProps> = {},
+    client = newClient()
+  ) => {
     const onProceedBooking = jest.fn();
     render(
-      <QueryClientProvider
-        client={new QueryClient({
-          defaultOptions: { queries: { retry: false, gcTime: Infinity } },
-        })}
-      >
+      <QueryClientProvider client={client}>
         <AvailabilityCheckerCard
           locationId={12}
           nightlyPrice={1_000_000}
@@ -105,17 +109,66 @@ describe("AvailabilityCheckerCard", () => {
     });
 
     it("keeps the room count within what is free", async () => {
+      rooms["2030-05-20"] = 1;
       renderCard();
       fireEvent.press(day(11));
       await screen.findByText("1.000.000 đ");
       fireEvent.press(screen.getByTestId("availability-room-plus"));
       expect(await screen.findByText("2.000.000 đ")).toBeTruthy();
-      fireEvent.press(screen.getByTestId("availability-room-plus"));
+      expect(screen.getByTestId("availability-room-plus")).toBeDisabled();
+
+      fireEvent.press(day(20)); // one room left there
+      fireEvent.press(day(20));
       await waitFor(() =>
-        expect(screen.getByTestId("availability-room-value")).toHaveTextContent("2")
+        expect(screen.getByTestId("availability-room-value")).toHaveTextContent("1")
       );
-      expect(await screen.findByText("2.000.000 đ")).toBeTruthy();
+      expect(await screen.findByText("Còn 1 phòng cho cả kỳ")).toBeTruthy();
       expect(book()).toBeEnabled();
+    });
+
+    it("does not book an earlier quote that cannot be refreshed", async () => {
+      renderCard();
+      fireEvent.press(day(12));
+      await screen.findByText("1.000.000 đ");
+      fireEvent.press(day(11)); // starts again from an earlier day
+      await waitFor(() => expect(book()).toBeEnabled());
+      fireEvent.press(day(12)); // the check-out day
+      jest.setSystemTime(Date.now() + 31_000);
+
+      let fail: (error: Error) => void = () => {};
+      get.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+      fireEvent.press(day(12)); // quoted 31 seconds ago
+      expect(book()).toBeDisabled();
+      await act(async () => fail(new Error("offline")));
+      expect(await screen.findByText("Thử lại")).toBeTruthy();
+      expect(book()).toBeDisabled();
+    });
+
+    it("reuses the rooms for a minute, until a booking is made", async () => {
+      const client = newClient();
+      renderCard({}, client);
+      await screen.findByLabelText("23/05/2030, còn 2 phòng");
+      screen.unmount();
+      renderCard({}, client);
+      expect(screen.getByLabelText("23/05/2030, còn 2 phòng")).toBeTruthy();
+      expect(get).toHaveBeenCalledTimes(14);
+
+      await act(() => client.invalidateQueries({ queryKey: bookingKeys.all }));
+      expect(get).toHaveBeenCalledTimes(28);
+    });
+
+    it("drops yesterday when the screen stays open past midnight", () => {
+      renderCard();
+      jest.setSystemTime(new Date(2030, 4, 11, 0, 5));
+      fireEvent.press(day(15));
+      expect(screen.queryByTestId("day-2030-05-10")).toBeNull();
+      expect(screen.getByText("Tháng 5")).toBeTruthy();
+    });
+
+    it("names both months when the days span two", () => {
+      jest.setSystemTime(new Date(2030, 11, 25, 9));
+      renderCard();
+      expect(screen.getByText("Tháng 12 – 1")).toBeTruthy();
     });
 
     it("never shows the quote of an earlier choice", async () => {
