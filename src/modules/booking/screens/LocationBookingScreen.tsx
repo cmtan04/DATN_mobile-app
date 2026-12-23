@@ -434,7 +434,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: theme.spacing.lg,
-    paddingBottom: 110,
     gap: theme.spacing.md,
   },
   card: {
@@ -595,10 +594,6 @@ const styles = StyleSheet.create({
     color: theme.colors.primary,
   },
   footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
