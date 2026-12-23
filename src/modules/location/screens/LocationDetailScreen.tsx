@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { theme } from "@/app/theme";
 import { useAuthStore } from "@/shared/stores/authStore";
 import { resolveMediaUrl } from "@/shared/utils/media";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { nightlyPriceOf } from "@/shared/utils/rentalPrice";
 import { useFavoriteAction } from "@/shared/hooks/useFavoriteAction";
 import {
   useLocationDetailQuery,
@@ -46,6 +47,8 @@ export const LocationDetailScreen: React.FC<Props> = ({
   const { locationId } = route.params;
   const { user } = useAuthStore();
   const [isExpandedDescription, setIsExpandedDescription] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+  const checkerY = useRef(0);
 
   const {
     data: location,
@@ -159,11 +162,13 @@ export const LocationDetailScreen: React.FC<Props> = ({
       ? ratingVal.toFixed(1)
       : "Chưa có đánh giá";
   const hostAvatarUrl = resolveMediaUrl(location.owner?.avatarUrl);
-  const nightlyAmount = location.nightlyPrice ?? location.price;
+  const nightlyAmount = nightlyPriceOf(location);
+  const isHourlyOnly = !nightlyAmount && Boolean(location.hourlyPrice);
 
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
@@ -291,12 +296,14 @@ export const LocationDetailScreen: React.FC<Props> = ({
         <View style={styles.sectionCard}>
           <Text style={styles.sectionHeader}>Bảng giá & Quy định</Text>
           <View style={styles.rulesList}>
-            <View style={styles.ruleRow}>
-              <Text style={styles.ruleLabel}>Giá theo đêm</Text>
-              <Text style={styles.ruleValue}>
-                {formatCurrency(nightlyAmount)} / đêm
-              </Text>
-            </View>
+            {nightlyAmount ? (
+              <View style={styles.ruleRow}>
+                <Text style={styles.ruleLabel}>Giá theo đêm</Text>
+                <Text style={styles.ruleValue}>
+                  {formatCurrency(nightlyAmount)} / đêm
+                </Text>
+              </View>
+            ) : null}
             {typeof location.hourlyPrice === "number" &&
             location.hourlyPrice > 0 ? (
               <View style={styles.ruleRow}>
@@ -325,14 +332,21 @@ export const LocationDetailScreen: React.FC<Props> = ({
         </View>
 
         {/* 3c. Kiểm tra phòng trống & Tạm tính */}
-        <AvailabilityCheckerCard
-          locationId={location.id}
-          nightlyPrice={nightlyAmount}
-          hourlyPrice={location.hourlyPrice}
-          minHours={location.minHours}
-          isOwner={isOwner}
-          onProceedBooking={(prefill) => handleBookNow(prefill)}
-        />
+        <View
+          testID="detail-availability"
+          onLayout={(event) => {
+            checkerY.current = event.nativeEvent.layout.y;
+          }}
+        >
+          <AvailabilityCheckerCard
+            locationId={location.id}
+            nightlyPrice={nightlyAmount}
+            hourlyPrice={location.hourlyPrice}
+            minHours={location.minHours}
+            isOwner={isOwner}
+            onProceedBooking={(prefill) => handleBookNow(prefill)}
+          />
+        </View>
 
         {/* 4. Description */}
         <View style={styles.sectionCard}>
@@ -444,24 +458,37 @@ export const LocationDetailScreen: React.FC<Props> = ({
       <SafeAreaView style={styles.stickyFooter} edges={["bottom"]}>
         <View style={styles.footerInner}>
           <View style={styles.footerPriceCol}>
-            <Text style={styles.footerPriceLabel}>Giá mỗi đêm</Text>
+            <Text style={styles.footerPriceLabel}>
+              {isHourlyOnly ? "Giá mỗi giờ" : "Giá mỗi đêm"}
+            </Text>
             <View style={styles.footerPriceRow}>
               <Text style={styles.footerPriceText}>
-                {formatCurrency(location.price)}
+                {formatCurrency(
+                  nightlyAmount || location.hourlyPrice || location.price
+                )}
               </Text>
-              <Text style={styles.footerPriceUnit}> / đêm</Text>
+              <Text style={styles.footerPriceUnit}>
+                {isHourlyOnly ? " / giờ" : " / đêm"}
+              </Text>
             </View>
           </View>
 
           <TouchableOpacity
             testID="detail-book-now-btn"
             activeOpacity={0.88}
-            onPress={() => handleBookNow()}
+            // The booking screen cannot pick hours, so choose them here first.
+            onPress={() =>
+              isHourlyOnly
+                ? scrollRef.current?.scrollTo({ y: checkerY.current })
+                : handleBookNow()
+            }
             disabled={isOwner}
             accessibilityState={{ disabled: isOwner }}
             style={[styles.bookButton, isOwner && styles.bookButtonDisabled]}
           >
-            <Text style={styles.bookButtonText}>Đặt phòng ngay</Text>
+            <Text style={styles.bookButtonText}>
+              {isHourlyOnly ? "Chọn giờ thuê" : "Đặt phòng ngay"}
+            </Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   StyleSheet,
@@ -70,15 +70,21 @@ export const AvailabilityCheckerCard: React.FC<
   AvailabilityCheckerCardProps
 > = ({
   locationId,
+  nightlyPrice,
   hourlyPrice,
   minHours,
   isOwner = false,
   onProceedBooking,
 }) => {
   const hasHourlyOption = typeof hourlyPrice === "number" && hourlyPrice > 0;
+  const hasNightlyOption = !hasHourlyOption || Number(nightlyPrice) > 0;
   const effectiveMinHours = Math.max(1, minHours ?? 1);
 
-  const [bookingType, setBookingType] = useState<BookingType>("NIGHTLY");
+  const [wantedType, setWantedType] = useState<BookingType>("NIGHTLY");
+  const bookingType: BookingType =
+    hasHourlyOption && (wantedType === "HOURLY" || !hasNightlyOption)
+      ? "HOURLY"
+      : "NIGHTLY";
   const [startDate, setStartDate] = useState<string>(() =>
     toApiDateString(addDays(new Date(), 1))
   );
@@ -97,11 +103,16 @@ export const AvailabilityCheckerCard: React.FC<
   const [result, setResult] = useState<GetAvailableRoomsResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!hasHourlyOption && bookingType === "HOURLY") {
-      setBookingType("NIGHTLY");
-    }
-  }, [hasHourlyOption, bookingType]);
+  const latestCheck = useRef(0);
+
+  /** A quote only holds for the time it was asked for, even a late one. */
+  const clearQuote = () => {
+    latestCheck.current += 1;
+    setIsChecking(false);
+    setResult(null);
+    setHasChecked(false);
+    setErrorMessage(null);
+  };
 
   const hourlyWindow = useMemo(
     () => buildIsoWindow(startDate, startHour, Math.max(effectiveMinHours, durationHours)),
@@ -129,41 +140,41 @@ export const AvailabilityCheckerCard: React.FC<
   };
 
   const runCheck = async (targetRoomCount: number) => {
+    const check = ++latestCheck.current;
     setIsChecking(true);
     setErrorMessage(null);
     try {
       const response = await bookingService.getAvailableRooms(
         buildRequest(targetRoomCount)
       );
+      if (check !== latestCheck.current) return;
       setHasChecked(true);
       setResult(response);
       if (response.availableRooms > 0 && targetRoomCount > response.availableRooms) {
         setRoomCount(response.availableRooms);
       }
     } catch (err) {
+      if (check !== latestCheck.current) return;
       setHasChecked(true);
       setResult(null);
       setErrorMessage(
         extractApiErrorMessage(err, "Không thể kiểm tra phòng trống lúc này.")
       );
     } finally {
-      setIsChecking(false);
+      if (check === latestCheck.current) setIsChecking(false);
     }
   };
 
   const handleSelectMode = (nextMode: BookingType) => {
-    if (nextMode === "HOURLY" && !hasHourlyOption) return;
-    setBookingType(nextMode);
-    setResult(null);
-    setHasChecked(false);
-    setErrorMessage(null);
+    setWantedType(nextMode);
+    clearQuote();
   };
 
   const handleChangeRoomCount = (delta: number) => {
     const nextRoomCount = Math.max(1, roomCount + delta);
     if (nextRoomCount === roomCount) return;
     setRoomCount(nextRoomCount);
-    if (hasChecked) {
+    if (hasChecked || isChecking) {
       void runCheck(nextRoomCount);
     }
   };
@@ -196,16 +207,20 @@ export const AvailabilityCheckerCard: React.FC<
       <View style={styles.modeRow}>
         <TouchableOpacity
           testID="availability-mode-nightly"
+          disabled={!hasNightlyOption}
+          accessibilityState={{ disabled: !hasNightlyOption }}
           onPress={() => handleSelectMode("NIGHTLY")}
           style={[
             styles.modeTab,
             bookingType === "NIGHTLY" && styles.modeTabActive,
+            !hasNightlyOption && styles.modeTabDisabled,
           ]}
         >
           <Text
             style={[
               styles.modeText,
               bookingType === "NIGHTLY" && styles.modeTextActive,
+              !hasNightlyOption && styles.modeTextDisabled,
             ]}
           >
             Theo đêm
@@ -236,26 +251,26 @@ export const AvailabilityCheckerCard: React.FC<
       </View>
 
       {/* Date / Time Inputs */}
-      {bookingType === "NIGHTLY" ? (
-        <TouchableOpacity
-          testID="availability-date-btn"
-          onPress={() => setDateModalVisible(true)}
-          style={styles.dateBox}
-        >
-          <Ionicons
-            name="calendar-outline"
-            size={18}
-            color={theme.colors.primary}
-          />
-          <Text style={styles.dateText}>
-            {formatDateDisplay(startDate)} → {formatDateDisplay(endDate)}
-          </Text>
-        </TouchableOpacity>
-      ) : (
+      <TouchableOpacity
+        testID="availability-date-btn"
+        onPress={() => setDateModalVisible(true)}
+        style={styles.dateBox}
+      >
+        <Ionicons
+          name="calendar-outline"
+          size={18}
+          color={theme.colors.primary}
+        />
+        <Text style={styles.dateText}>
+          {bookingType === "HOURLY"
+            ? formatDateDisplay(startDate)
+            : `${formatDateDisplay(startDate)} → ${formatDateDisplay(endDate)}`}
+        </Text>
+      </TouchableOpacity>
+      {bookingType === "HOURLY" && (
         <View style={styles.hourlyControls}>
           <Text style={styles.subLabel}>
-            Ngày {formatDateDisplay(startDate)} • Chọn khung giờ (tối thiểu{" "}
-            {effectiveMinHours} giờ):
+            Chọn khung giờ (tối thiểu {effectiveMinHours} giờ):
           </Text>
           <View style={styles.chipRow}>
             {HOUR_PRESETS.map((hour) => {
@@ -263,7 +278,10 @@ export const AvailabilityCheckerCard: React.FC<
               return (
                 <TouchableOpacity
                   key={hour}
-                  onPress={() => setStartHour(hour)}
+                  onPress={() => {
+                    setStartHour(hour);
+                    clearQuote();
+                  }}
                   style={[styles.presetChip, active && styles.presetChipActive]}
                 >
                   <Text
@@ -279,9 +297,10 @@ export const AvailabilityCheckerCard: React.FC<
             })}
             <View style={styles.durationStepper}>
               <TouchableOpacity
-                onPress={() =>
-                  setDurationHours((prev) => Math.max(effectiveMinHours, prev - 1))
-                }
+                onPress={() => {
+                  setDurationHours((prev) => Math.max(effectiveMinHours, prev - 1));
+                  clearQuote();
+                }}
                 style={styles.smallStepBtn}
               >
                 <Ionicons name="remove" size={14} color={theme.colors.foreground} />
@@ -290,7 +309,10 @@ export const AvailabilityCheckerCard: React.FC<
                 {Math.max(effectiveMinHours, durationHours)}h
               </Text>
               <TouchableOpacity
-                onPress={() => setDurationHours((prev) => Math.min(12, prev + 1))}
+                onPress={() => {
+                  setDurationHours((prev) => Math.min(12, prev + 1));
+                  clearQuote();
+                }}
                 style={styles.smallStepBtn}
               >
                 <Ionicons name="add" size={14} color={theme.colors.foreground} />
@@ -402,14 +424,14 @@ export const AvailabilityCheckerCard: React.FC<
 
       <DateRangeModal
         visible={dateModalVisible}
+        singleDay={bookingType === "HOURLY"}
         initialStartDate={startDate}
         initialEndDate={endDate}
         onClose={() => setDateModalVisible(false)}
         onConfirm={(nextStart, nextEnd) => {
           setStartDate(nextStart);
           setEndDate(nextEnd);
-          setResult(null);
-          setHasChecked(false);
+          clearQuote();
         }}
       />
     </View>
