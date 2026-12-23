@@ -70,6 +70,7 @@ const renderScreen = (navigation = { navigate: jest.fn() }) => {
 describe("MyBookingsScreen (UC-04.3–UC-04.5)", () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.spyOn(paymentService, "getBanks").mockResolvedValue([]);
     jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
@@ -295,5 +296,66 @@ describe("MyBookingsScreen refunds", () => {
     expect(screen.queryByText("Cập nhật tài khoản nhận tiền")).toBeNull();
     finishSheetDismissal();
     expect(await screen.findByText("Cập nhật tài khoản nhận tiền")).toBeTruthy();
+  });
+});
+
+describe("MyBookingsScreen no-show", () => {
+  beforeEach(() => {
+    jest.restoreAllMocks();
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  it("filters by no-show and claims arrival while the server allows it, even past the deadline", async () => {
+    const list = jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(
+      listOf([
+        makeBooking({
+          status: 6,
+          paymentStatus: 1,
+          noShowState: "WAITING_GUEST",
+          guestDeadline: "2020-01-01T17:30:00.000Z",
+          canClaimArrival: true,
+        }),
+      ])
+    );
+    const claim = jest
+      .spyOn(bookingService, "claimArrival")
+      .mockResolvedValue({ bookingCode: "BK-9", status: 6, noShowState: "DISPUTED" });
+    renderScreen();
+    await screen.findByText("Villa 9");
+    expect(screen.getAllByText("Khách không đến").length).toBe(2);
+    fireEvent.press(screen.getAllByText("Khách không đến")[0]);
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 6 }))
+    );
+    expect(await screen.findByText("Đang chờ bạn phản hồi")).toBeTruthy();
+    expect(screen.getByText("Hạn phản hồi: 00:30 02/01/2020")).toBeTruthy();
+
+    fireEvent.press(screen.getByText("Tôi đã đến"));
+    fireEvent.changeText(await screen.findByLabelText("Mô tả việc bạn đã đến"), "Đã đến");
+    const calls = list.mock.calls.length;
+    fireEvent.press(screen.getByLabelText("Gửi phản hồi đã đến"));
+    await waitFor(() => expect(claim).toHaveBeenCalledWith("BK-9", "Đã đến"));
+    await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(calls));
+  });
+
+  it.each<[UserBookingItem["noShowState"], string]>([
+    ["DISPUTED", "Đang chờ quản trị viên xem xét"],
+    ["CLOSED", "Đã chốt là khách không đến"],
+    [null, "Đã chốt là khách không đến"],
+  ])("explains %s and offers no claim", async (noShowState, label) => {
+    jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(
+      listOf([
+        makeBooking({
+          status: 6,
+          noShowState,
+          canClaimArrival: false,
+          guestDeadline: "2020-01-01T17:30:00.000Z",
+        }),
+      ])
+    );
+    renderScreen();
+    expect(await screen.findByText(label)).toBeTruthy();
+    expect(screen.queryByText("Tôi đã đến")).toBeNull();
+    expect(screen.queryByText(/Hạn phản hồi/)).toBeNull();
   });
 });

@@ -1,26 +1,52 @@
 import React from "react";
 import { Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { theme } from "@/app/theme";
-import { UserBookingItem } from "@/shared/types";
+import { BookingStatus, NoShowState, UserBookingItem } from "@/shared/types";
+import { formatVnDateTime } from "@/shared/utils/vnTime";
 import { formatVnd } from "../utils/bookingUtils";
 import { getRefundStatusLabel, zaloLink } from "../utils/refundUtils";
+
+const NO_SHOW_LABELS: Record<NoShowState, string> = {
+  WAITING_GUEST: "Đang chờ bạn phản hồi",
+  DISPUTED: "Đang chờ quản trị viên xem xét",
+  CLOSED: "Đã chốt là khách không đến",
+};
 
 interface BookingOutcomeNoticeProps {
   booking: UserBookingItem;
   onUpdateAccount: () => void;
+  onClaimArrival: () => void;
 }
 
-/** What happened to a booking after it was cancelled, and what the guest can still do. */
+/** What happened to a booking after a cancellation or a no-show, and what the guest can still do. */
 export const BookingOutcomeNotice: React.FC<BookingOutcomeNoticeProps> = ({
   booking,
   onUpdateAccount,
+  onClaimArrival,
 }) => {
   const { refundStatus, supportZalo } = booking;
-  if (!refundStatus && !booking.cancelledByAdmin) return null;
+  const isNoShow = booking.status === BookingStatus.NO_SHOW;
+  if (!refundStatus && !booking.cancelledByAdmin && !isNoShow) return null;
+  const noShowState = booking.noShowState ?? "CLOSED";
+  const deadline =
+    noShowState === "WAITING_GUEST" ? formatVnDateTime(booking.guestDeadline) : null;
   const link = supportZalo ? zaloLink(supportZalo) : null;
 
   return (
     <View style={styles.box}>
+      {isNoShow ? (
+        <>
+          <Text style={[styles.text, styles.bold]}>
+            {NO_SHOW_LABELS[noShowState] ?? NO_SHOW_LABELS.CLOSED}
+          </Text>
+          {deadline ? (
+            <Text style={styles.text}>{`Hạn phản hồi: ${deadline}`}</Text>
+          ) : null}
+          {booking.canClaimArrival ? (
+            <NoticeButton label="Tôi đã đến" onPress={onClaimArrival} />
+          ) : null}
+        </>
+      ) : null}
       {booking.cancelledByAdmin ? (
         <Text style={styles.text}>
           {`Quản trị viên đã hủy đơn${booking.cancelReason ? `: ${booking.cancelReason}` : ""}`}

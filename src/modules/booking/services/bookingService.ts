@@ -1,5 +1,6 @@
 import { axiosClient } from "@/shared/api/axiosClient";
 import {
+  ArrivalClaimResponse,
   BookingTicketResponse,
   CreateBookingRequest,
   CreateBookingResponse,
@@ -45,6 +46,17 @@ export const bookingService = {
   ): Promise<BookingTicketResponse> => {
     const response = await axiosClient.get<BookingTicketResponse>(
       `/booking/${encodeURIComponent(bookingCode)}/ticket`
+    );
+    return response.data;
+  },
+
+  claimArrival: async (
+    bookingCode: string,
+    note: string
+  ): Promise<ArrivalClaimResponse> => {
+    const response = await axiosClient.post<ArrivalClaimResponse>(
+      `/booking/${encodeURIComponent(bookingCode)}/arrival-claim`,
+      { note }
     );
     return response.data;
   },
