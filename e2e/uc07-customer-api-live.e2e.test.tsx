@@ -29,7 +29,8 @@ jest.mock("react-native-qrcode-svg", () => () => null);
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
 
 const describeLive = process.env.LIVE_E2E === "1" ? describe : describe.skip;
-const BE_DIR = path.resolve(__dirname, "../../be-datn");
+const BE_DIR =
+  process.env.BE_DATN_DIR ?? path.resolve(__dirname, "../../be-datn");
 const HELPER = path.resolve(__dirname, "helpers/uc07-live-backend.cjs");
 const LIVE_URL = "http://127.0.0.1:8107";
 const SLOW = { timeout: 10_000 };
