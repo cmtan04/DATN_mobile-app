@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
+import { listPriceUnit } from "@/shared/utils/rentalPrice";
 import { LocationListItem } from "@/shared/types/location";
 import { resolveMediaUrl } from "@/shared/utils/media";
 import { MapCoordinates } from "../types";
@@ -138,7 +139,9 @@ export const MapPreviewCard: React.FC<MapPreviewCardProps> = ({
               <Text style={styles.priceValue}>
                 {formatCurrency(location.price)}
               </Text>
-              <Text style={styles.priceUnit}>/đêm</Text>
+              <Text style={styles.priceUnit}>
+                /{listPriceUnit(location.priceUnit)}
+              </Text>
             </View>
 
             <View style={styles.actionsRight}>
