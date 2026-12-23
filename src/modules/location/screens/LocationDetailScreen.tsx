@@ -97,20 +97,19 @@ export const LocationDetailScreen: React.FC<Props> = ({
       Number(user.id) === Number(location.owner.id)
   );
 
+  const askToSignIn = (message: string) =>
+    Alert.alert("Yêu cầu đăng nhập", message, [
+      { text: "Hủy", style: "cancel" },
+      {
+        text: "Đăng nhập",
+        onPress: () => navigation.navigate("Auth", { screen: "SignIn" }),
+      },
+    ]);
+
   const handleBookNow = (prefill?: BookingPrefillParams) => {
     if (isOwner) return;
     if (!isAuthenticated) {
-      Alert.alert(
-        "Yêu cầu đăng nhập",
-        "Vui lòng đăng nhập để tiến hành đặt phòng.",
-        [
-          { text: "Hủy", style: "cancel" },
-          {
-            text: "Đăng nhập",
-            onPress: () => navigation.navigate("Auth", { screen: "SignIn" }),
-          },
-        ]
-      );
+      askToSignIn("Vui lòng đăng nhập để tiến hành đặt phòng.");
       return;
     }
     navigation.navigate("LocationBooking", {
@@ -441,7 +440,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
         <LocationQuestionsSection
           locationId={location.id}
           isOwner={isOwner}
-          onSignIn={() => navigation.navigate("Auth", { screen: "SignIn" })}
+          onSignIn={() => askToSignIn("Vui lòng đăng nhập để hỏi chủ phòng.")}
         />
 
         {/* 6b. Reviews (UC-06) */}
