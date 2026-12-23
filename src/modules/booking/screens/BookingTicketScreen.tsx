@@ -15,6 +15,8 @@ import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { BookingStatus, BookingTicketResponse } from "@/shared/types";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { formatVnDateTime } from "@/shared/utils/vnTime";
+import { TicketHostContact } from "../components/TicketHostContact";
 import { bookingService } from "../services/bookingService";
 import { formatDateDisplay, formatVnd } from "../utils/bookingUtils";
 import { isEligibleSignedTicket, ticketCache } from "../utils/ticketUtils";
@@ -45,6 +47,7 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
         const fetched = await bookingService.getBookingTicket(bookingCode);
         if (!mounted) return;
         if (!isEligibleSignedTicket(fetched)) {
+          void ticketCache.remove(bookingCode);
           setTicket(null);
           setErrorMsg("Đơn đặt phòng chưa đủ điều kiện xuất vé điện tử QR.");
           return;
@@ -56,6 +59,7 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
       } catch (err) {
         const status = (err as { response?: { status?: number } })?.response?.status;
         if (status === 400 || status === 403 || status === 404) {
+          void ticketCache.remove(bookingCode);
           if (mounted) {
             setTicket(null);
             setIsOfflineCache(false);
@@ -141,10 +145,10 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
   const isCheckedIn = ticket.status === BookingStatus.CHECKED_IN;
   const isHourly = ticket.bookingType === "HOURLY";
   const checkInText = isHourly
-    ? ticket.startTime ?? ticket.startDate ?? ""
+    ? formatVnDateTime(ticket.startTime) ?? formatDateDisplay(ticket.startDate ?? "")
     : `14:00 • ${formatDateDisplay(ticket.startDate ?? "")}`;
   const checkOutText = isHourly
-    ? ticket.endTime ?? ticket.endDate ?? ""
+    ? formatVnDateTime(ticket.endTime) ?? formatDateDisplay(ticket.endDate ?? "")
     : `12:00 • ${formatDateDisplay(ticket.endDate ?? "")}`;
 
   return (
@@ -221,6 +225,8 @@ export const BookingTicketScreen: React.FC<Props> = ({ route, navigation }) => {
             highlight
           />
         </View>
+
+        <TicketHostContact ticket={ticket} isOffline={isOfflineCache} />
 
         <View style={styles.offlineBadge}>
           <Ionicons
