@@ -301,15 +301,21 @@ describe("LocationDetailScreen", () => {
   });
 
   it.each([
-    [{ fullAddress: "Đà Lạt", lat: 11.94, lng: 108.45 }, "11.94,108.45"],
-    [{ fullAddress: "12 Trần Phú, Đà Lạt" }, "12 Trần Phú, Đà Lạt"],
-  ])("opens the place in Google Maps, not the in-app map", (address, query) => {
+    [
+      { fullAddress: "Đà Lạt", lat: 11.94, lng: 108.45 },
+      `${encodeURIComponent("Nhà A/B & C")}/@11.94,108.45,17z`,
+    ],
+    [
+      { fullAddress: "12 Trần Phú, Đà Lạt" },
+      encodeURIComponent("12 Trần Phú, Đà Lạt"),
+    ],
+  ])("opens the place in Google Maps, not the in-app map", (address, path) => {
     const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
-    renderNightlyOnly({ address });
+    renderNightlyOnly({ name: "Nhà A/B & C", address });
     fireEvent.press(screen.getByText("Xem bản đồ"));
 
     expect(open).toHaveBeenCalledWith(
-      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+      `https://www.google.com/maps/search/${path}`
     );
     expect(mockNavigation.navigate).not.toHaveBeenCalled();
   });
