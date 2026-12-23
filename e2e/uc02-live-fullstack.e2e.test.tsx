@@ -524,5 +524,18 @@ describeLive("mobile-app UC-02 Live Full-Stack HTTP + MySQL E2E", () => {
       expect(tree.getByText("Thông báo riêng User B")).toBeTruthy()
     );
     expect(tree.queryByText("Thanh toán BK-LIVE-1")).toBeNull();
+
+    // 6. Opening the app without a network keeps User B signed in, and the session still works after
+    const liveAdapter = axiosClient.defaults.adapter;
+    axiosClient.defaults.adapter = () => Promise.reject(new Error("Network Error"));
+    await act(() => useAuthStore.getState().initializeAuth());
+    expect(useAuthStore.getState()).toMatchObject({
+      isAuthenticated: true,
+      user: { id: userBId },
+    });
+
+    axiosClient.defaults.adapter = liveAdapter;
+    await act(() => useAuthStore.getState().initializeAuth());
+    expect(useAuthStore.getState().user?.id).toBe(userBId);
   });
 });

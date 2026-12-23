@@ -1,8 +1,10 @@
 import * as SecureStore from "expo-secure-store";
+import { User } from "../types";
 
 const ACCESS_TOKEN_KEY = "accessToken";
 const REFRESH_TOKEN_KEY = "refreshToken";
 const PUSH_TOKEN_KEY = "fcmPushToken";
+const USER_KEY = "sessionUser";
 /** Every prefix ticketCache has ever written; each keeps its codes under `<prefix>index`. */
 const TICKET_CACHE_PREFIXES = ["ticket_cache_", "ticket_cache_v2_"];
 
@@ -70,12 +72,30 @@ export const secureStorage = {
       ACCESS_TOKEN_KEY,
       REFRESH_TOKEN_KEY,
       PUSH_TOKEN_KEY,
+      USER_KEY,
       ...ticketKeys,
     ];
 
     await Promise.allSettled(
       keysToDelete.map((key) => SecureStore.deleteItemAsync(key))
     );
+  },
+
+  /** The signed-in user, so the app can open without a network. */
+  async getUser(): Promise<User | null> {
+    try {
+      return JSON.parse((await SecureStore.getItemAsync(USER_KEY)) ?? "null");
+    } catch {
+      return null;
+    }
+  },
+
+  async setUser(user: User): Promise<void> {
+    try {
+      await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+    } catch {
+      // Without it, only opening the app offline is lost
+    }
   },
 
   async getPushToken(): Promise<string | null> {

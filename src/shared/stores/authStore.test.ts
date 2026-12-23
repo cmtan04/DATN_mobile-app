@@ -76,3 +76,106 @@ describe("US2: authStore logout & session cleanup", () => {
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 });
+
+describe("restoring the session at launch", () => {
+  const user = {
+    id: 2,
+    email: "user@example.com",
+    userRole: 2,
+    profile: { fullName: "User", phoneNumber: "0912345678" },
+  };
+  const saved = {
+    accessToken: "acc",
+    refreshToken: "ref",
+    sessionUser: JSON.stringify(user),
+    ticket_cache_v2_index: JSON.stringify(["BK-1"]),
+    "ticket_cache_v2_BK-1": "{}",
+  };
+
+  beforeEach(() => {
+    resetMockSecureStore();
+    jest.restoreAllMocks();
+    setLogoutCleanupHandler(null);
+    useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: true });
+  });
+
+  it.each([
+    ["offline", new Error("Network Error")],
+    ["the server is down", { response: { status: 502 } }],
+    ["the ngrok tunnel is closed", { response: { status: 404 } }],
+  ])("keeps the user signed in and the tickets saved when %s", async (_name, error) => {
+    seedMockSecureStore(saved);
+    jest.spyOn(axiosClient, "get").mockRejectedValueOnce(error);
+
+    await useAuthStore.getState().initializeAuth();
+
+    expect(useAuthStore.getState()).toMatchObject({ user, isAuthenticated: true, isLoading: false });
+    expect(getMockSecureStoreSnapshot()).toEqual(saved);
+  });
+
+  it.each([401, 403])("signs out when the server answers %s", async (status) => {
+    seedMockSecureStore(saved);
+    jest.spyOn(axiosClient, "get").mockRejectedValueOnce({ response: { status } });
+
+    await useAuthStore.getState().initializeAuth();
+
+    expect(useAuthStore.getState()).toMatchObject({ user: null, isAuthenticated: false, isLoading: false });
+    expect(getMockSecureStoreSnapshot()).toEqual({});
+  });
+
+  it("keeps the session for the next launch when no user was saved yet", async () => {
+    const { sessionUser: _none, ...older } = saved;
+    seedMockSecureStore(older);
+    jest.spyOn(axiosClient, "get").mockRejectedValueOnce(new Error("Network Error"));
+
+    await useAuthStore.getState().initializeAuth();
+
+    expect(useAuthStore.getState()).toMatchObject({ isAuthenticated: false, isLoading: false });
+    expect(getMockSecureStoreSnapshot()).toEqual(older);
+  });
+
+  it("saves the user after login, launch and a profile change", async () => {
+    const savedUser = () => JSON.parse(getMockSecureStoreSnapshot().sessionUser ?? "null");
+    await useAuthStore.getState().setAuth(user, "acc", "ref");
+    expect(savedUser()).toEqual(user);
+
+    const renamed = { ...user, profile: { ...user.profile, fullName: "New" } };
+    useAuthStore.getState().setUser(renamed);
+    await Promise.resolve();
+    expect(savedUser()).toEqual(renamed);
+
+    jest.spyOn(axiosClient, "get").mockResolvedValueOnce({ data: user } as never);
+    await useAuthStore.getState().initializeAuth();
+    expect(savedUser()).toEqual(user);
+  });
+
+  it("drops another account's saved tickets when its login was cut short", async () => {
+    seedMockSecureStore({ ...saved, accessToken: "acc-3", refreshToken: "ref-3" });
+    jest.spyOn(axiosClient, "get").mockResolvedValueOnce({ data: { ...user, id: 3 } } as never);
+
+    await useAuthStore.getState().initializeAuth();
+
+    const snap = getMockSecureStoreSnapshot();
+    expect(snap["ticket_cache_v2_BK-1"]).toBeUndefined();
+    expect(snap).toMatchObject({ accessToken: "acc-3", refreshToken: "ref-3" });
+    expect(useAuthStore.getState().user?.id).toBe(3);
+  });
+
+  it("keeps this account's saved tickets when the launch check succeeds", async () => {
+    seedMockSecureStore(saved);
+    jest.spyOn(axiosClient, "get").mockResolvedValueOnce({ data: user } as never);
+
+    await useAuthStore.getState().initializeAuth();
+
+    expect(getMockSecureStoreSnapshot()).toEqual(saved);
+  });
+
+  it("drops another account's saved tickets on login", async () => {
+    seedMockSecureStore(saved);
+    await useAuthStore.getState().setAuth({ ...user, id: 3 }, "acc-3", "ref-3");
+
+    const snap = getMockSecureStoreSnapshot();
+    expect(snap["ticket_cache_v2_BK-1"]).toBeUndefined();
+    expect(snap).toMatchObject({ accessToken: "acc-3", refreshToken: "ref-3" });
+  });
+});
