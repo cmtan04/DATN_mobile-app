@@ -193,6 +193,7 @@ describeLive("mobile-app UC-02 Live Full-Stack HTTP + MySQL E2E", () => {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let mysqlConn: any = null;
+  const busyEmail = `e2e-uc02-mob-busy-${ts}@example.com`;
   let serverProc: ChildProcess | null = null;
   let schemaCreated = false;
   let userAId = 0;
@@ -304,6 +305,21 @@ describeLive("mobile-app UC-02 Live Full-Stack HTTP + MySQL E2E", () => {
     );
     notifB1Id = Number(nB1.insertId);
 
+    const busyId = await seedUser(busyEmail, "E2E Mobile Busy User");
+    await mysqlConn.query(
+      "INSERT INTO tb_notification (userId, title, message, isRead, type, eventKey) VALUES ?",
+      [
+        Array.from({ length: 130 }, (_, i) => [
+          busyId,
+          `Tin số ${i + 1}`,
+          "E2E",
+          0,
+          "GENERAL",
+          `e2e:${ts}:busy${i}`,
+        ]),
+      ]
+    );
+
     axiosClient.defaults.baseURL = LIVE_BASE_URL;
     axiosClient.defaults.adapter = liveHttpAdapter;
   });
@@ -333,6 +349,34 @@ describeLive("mobile-app UC-02 Live Full-Stack HTTP + MySQL E2E", () => {
     act(() => {
       useAuthStore.setState({ user: null, isAuthenticated: false, isLoading: false });
     });
+  });
+
+  it("reaches the notifications after the first 100", async () => {
+    const auth = await authService.login({
+      email: busyEmail,
+      password: userPass,
+      audience: "client",
+    });
+    const headers = { Authorization: `Bearer ${auth.accessToken}` };
+    const me = (await axiosClient.get("/users/me", { headers })).data;
+    await act(() =>
+      useAuthStore.getState().setAuth(me, auth.accessToken!, auth.refreshToken!)
+    );
+    const tree = render(
+      <QueryClientProvider client={createLiveQueryClient()}>
+        <NavigationContainer>
+          <RootLiveStack.Navigator>
+            <RootLiveStack.Screen name="Notifications" component={NotificationsScreen} />
+          </RootLiveStack.Navigator>
+        </NavigationContainer>
+      </QueryClientProvider>
+    );
+    const shown = () => tree.getByTestId("notifications-list").props.data.length;
+    await waitFor(() => expect(shown()).toBe(100), { timeout: 15000 });
+    fireEvent.press(tree.getByText("Xem thông báo cũ hơn"));
+    await waitFor(() => expect(shown()).toBe(130), { timeout: 15000 });
+    expect(tree.queryByText("Xem thông báo cũ hơn")).toBeNull();
+    tree.unmount();
   });
 
   it("verifies UC-02.1, UC-02.2 (200/repeat/403/404 resync), UC-02.4 (FCM & deny), and multi-account isolation against live be-datn + MySQL", async () => {

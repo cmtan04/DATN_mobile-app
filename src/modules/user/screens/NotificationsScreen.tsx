@@ -38,7 +38,10 @@ export const NotificationsScreen: React.FC = () => {
     isLoading,
     isRefetching,
     refetch,
+    hasOlder,
+    loadOlder,
   } = useNotifications();
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const markRead = useMarkNotificationRead();
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
@@ -62,6 +65,16 @@ export const NotificationsScreen: React.FC = () => {
           "Không thể tải thông báo. Vui lòng thử lại."
         )
       );
+    }
+  };
+
+  const handleLoadOlder = async () => {
+    setErrorBanner(null);
+    setIsLoadingOlder(true);
+    const loaded = await loadOlder();
+    setIsLoadingOlder(false);
+    if (!loaded) {
+      setErrorBanner("Không thể tải thông báo cũ hơn. Vui lòng thử lại.");
     }
   };
 
@@ -177,7 +190,7 @@ export const NotificationsScreen: React.FC = () => {
         keyExtractor={(item) => String(item.id)}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
+            refreshing={isRefetching && !isLoadingOlder}
             onRefresh={() => {
               void handleRefresh();
             }}
@@ -233,6 +246,24 @@ export const NotificationsScreen: React.FC = () => {
             </TouchableOpacity>
           );
         }}
+        ListFooterComponent={
+          isLoadingOlder ? (
+            <ActivityIndicator
+              style={styles.olderButton}
+              color={theme.colors.primary}
+            />
+          ) : hasOlder ? (
+            <TouchableOpacity
+              style={styles.olderButton}
+              accessibilityRole="button"
+              onPress={() => {
+                void handleLoadOlder();
+              }}
+            >
+              <Text style={styles.olderButtonText}>Xem thông báo cũ hơn</Text>
+            </TouchableOpacity>
+          ) : null
+        }
         ListEmptyComponent={
           <View style={styles.centerBox}>
             <Ionicons
@@ -288,6 +319,16 @@ const styles = StyleSheet.create({
   },
   actionButtonText: {
     color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  olderButton: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+  },
+  olderButtonText: {
+    color: theme.colors.primary,
     fontWeight: "700",
     fontSize: 14,
   },
