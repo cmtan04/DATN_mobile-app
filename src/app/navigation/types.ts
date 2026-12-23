@@ -46,7 +46,8 @@ export type RootStackParamList = {
   PaymentQRCode: PaymentQRCodeState;
   PaymentResult: PaymentResultState;
   BookingTicket: { bookingCode: string; booking?: UserBookingItem };
-  MyBookings: undefined;
+  /** A new `refreshedAt` makes an open list reload from page 1. */
+  MyBookings: { refreshedAt?: number } | undefined;
   EditProfile: undefined;
   ChangePassword: undefined;
   Notifications: undefined;

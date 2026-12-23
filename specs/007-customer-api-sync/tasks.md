@@ -94,14 +94,14 @@ description: "Task list for customer API sync"
 
 ### Tests for User Story 4
 
-- [ ] T024 [P] [US4] Test `hostContactOf` theo thứ tự trạng thái ở research.md (chưa mở, đã mở, thiếu số, đã kết thúc, vé cũ, ngoại tuyến cần mạng, ngoại tuyến sau giờ trả phòng, đã nhận phòng) và `ticketCache.remove` trong tệp mới src/modules/booking/utils/ticketUtils.test.ts
-- [ ] T025 [P] [US4] Test phần liên hệ, nút gọi, xóa vé đã lưu khi máy chủ trả 400/403/404 trong src/modules/booking/screens/BookingTicketScreen.test.tsx, thêm `remove` vào `ticketCache` giả
+- [X] T024 [P] [US4] Test `hostContactOf` theo thứ tự trạng thái ở research.md (chưa mở, đã mở, thiếu số, đã kết thúc, vé cũ, ngoại tuyến cần mạng, ngoại tuyến sau giờ trả phòng, đã nhận phòng) và `ticketCache.remove` trong tệp mới src/modules/booking/utils/ticketUtils.test.ts
+- [X] T025 [P] [US4] Test phần liên hệ, nút gọi, xóa vé đã lưu khi máy chủ trả 400/403/404 trong src/modules/booking/screens/BookingTicketScreen.test.tsx, thêm `remove` vào `ticketCache` giả
 
 ### Implementation for User Story 4
 
-- [ ] T026 [US4] Viết `ticketStayEnd`, `hostContactOf`, `ticketCache.remove` trong src/modules/booking/utils/ticketUtils.ts theo data-model.md `BookingTicketResponse.owner`, data-model.md `BookingTicketResponse.contactOpensAt`
-- [ ] T027 [US4] Viết src/modules/booking/components/TicketHostContact.tsx và gắn vào src/modules/booking/screens/BookingTicketScreen.tsx
-- [ ] T028 [US4] Xóa vé đã lưu sau khi hủy đơn thành công, kể cả nhánh 502, ở src/modules/user/screens/MyBookingsScreen.tsx
+- [X] T026 [US4] Viết `ticketStayEnd`, `hostContactOf`, `ticketCache.remove` trong src/modules/booking/utils/ticketUtils.ts theo data-model.md `BookingTicketResponse.owner`, data-model.md `BookingTicketResponse.contactOpensAt`
+- [X] T027 [US4] Viết src/modules/booking/components/TicketHostContact.tsx và gắn vào src/modules/booking/screens/BookingTicketScreen.tsx
+- [X] T028 [US4] Xóa vé đã lưu sau khi hủy đơn thành công, kể cả nhánh 502, ở src/modules/user/screens/MyBookingsScreen.tsx
 
 **Checkpoint**: Không số nào hiện ngoài khoảng cho phép.
 
@@ -113,16 +113,16 @@ description: "Task list for customer API sync"
 
 ### Tests for User Story 5
 
-- [ ] T029 [P] [US5] Test bảng nhãn và màn đích theo data-model.md trong src/modules/user/utils/notificationUtils.test.ts và src/shared/utils/notificationNavigation.test.ts; thay ca `PAYMENT_SUCCEEDED` thiếu mã đơn theo C-02
-- [ ] T030 [P] [US5] Test chạm thông báo: đã đọc và chưa đọc, có và không có màn đích, làm mới đơn, `MyBookings` đang mở sẵn, trong src/modules/user/screens/NotificationsScreen.test.tsx và src/shared/hooks/usePushNotifications.test.tsx; test `refreshedAt` mới xóa các trang đã tải và đóng chi tiết trong src/modules/user/screens/MyBookingsScreen.test.tsx; sửa e2e/uc02-notifications.e2e.test.tsx để kiểm màn đích rồi quay lại trước lần chạm sau
-- [ ] T031 [P] [US5] Test ẩn loại hình đã tắt trong tệp mới src/shared/api/locationCatalog.test.ts
-- [ ] T032 [P] [US5] Test giờ của đơn theo giờ trong src/modules/user/screens/MyBookingsScreen.test.tsx và src/modules/booking/screens/BookingTicketScreen.test.tsx
+- [X] T029 [P] [US5] Test bảng nhãn và màn đích theo data-model.md trong src/modules/user/utils/notificationUtils.test.ts và src/shared/utils/notificationNavigation.test.ts; thay ca `PAYMENT_SUCCEEDED` thiếu mã đơn theo C-02
+- [X] T030 [P] [US5] Test chạm thông báo: đã đọc và chưa đọc, có và không có màn đích, làm mới đơn, `MyBookings` đang mở sẵn, trong src/modules/user/screens/NotificationsScreen.test.tsx và src/shared/hooks/usePushNotifications.test.tsx; test `refreshedAt` mới xóa các trang đã tải và đóng chi tiết trong src/modules/user/screens/MyBookingsScreen.test.tsx; sửa e2e/uc02-notifications.e2e.test.tsx để kiểm màn đích rồi quay lại trước lần chạm sau
+- [X] T031 [P] [US5] Test ẩn loại hình đã tắt trong tệp mới src/shared/api/locationCatalog.test.ts
+- [X] T032 [P] [US5] Test giờ của đơn theo giờ trong src/modules/user/screens/MyBookingsScreen.test.tsx và src/modules/booking/screens/BookingTicketScreen.test.tsx
 
 ### Implementation for User Story 5
 
-- [ ] T033 [US5] Cập nhật src/modules/user/utils/notificationUtils.ts, src/shared/utils/notificationNavigation.ts, src/modules/user/screens/NotificationsScreen.tsx và src/shared/hooks/usePushNotifications.ts; chạm thông báo thì làm mới `bookingKeys.myBookingsRoot()` và truyền `refreshedAt` khai báo ở src/app/navigation/types.ts; src/modules/user/screens/MyBookingsScreen.tsx gọi `refreshBookings` khi giá trị này đổi
-- [ ] T034 [US5] Lọc data-model.md `LocationType.isActive` trong src/shared/api/locationCatalog.ts
-- [ ] T035 [US5] Hiện giờ của đơn theo giờ bằng `formatVnTimeRange` ở src/modules/user/screens/MyBookingsScreen.tsx và src/modules/booking/screens/BookingTicketScreen.tsx
+- [X] T033 [US5] Cập nhật src/modules/user/utils/notificationUtils.ts, src/shared/utils/notificationNavigation.ts, src/modules/user/screens/NotificationsScreen.tsx và src/shared/hooks/usePushNotifications.ts; chạm thông báo thì làm mới `bookingKeys.myBookingsRoot()` và truyền `refreshedAt` khai báo ở src/app/navigation/types.ts; src/modules/user/screens/MyBookingsScreen.tsx gọi `refreshBookings` khi giá trị này đổi
+- [X] T034 [US5] Lọc data-model.md `LocationType.isActive` trong src/shared/api/locationCatalog.ts
+- [X] T035 [US5] Hiện giờ của đơn theo giờ bằng `formatVnTimeRange` ở src/modules/user/screens/MyBookingsScreen.tsx và src/modules/booking/screens/BookingTicketScreen.tsx
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 

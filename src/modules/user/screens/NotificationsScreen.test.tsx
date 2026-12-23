@@ -19,10 +19,17 @@ const StubAuth = () => (
   </View>
 );
 
+const StubMyBookings = ({
+  route,
+}: {
+  route: { params?: { refreshedAt?: number } };
+}) => <Text>{`MY_BOOKINGS ${typeof route.params?.refreshedAt}`}</Text>;
+const StubOwnerRequest = () => <Text>OWNER_REQUEST</Text>;
+
 const makeNotification = (overrides: Partial<NotificationItem> = {}): NotificationItem => ({
   id: 1,
   userId: 10,
-  type: "PAYMENT_SUCCEEDED",
+  type: "GENERAL",
   title: "Thanh toán thành công",
   message: "Đơn BK-101 đã được xác nhận.",
   isRead: false,
@@ -46,6 +53,8 @@ const renderNotifications = (qc: QueryClient) =>
         <Stack.Navigator initialRouteName="Notifications">
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="Auth" component={StubAuth} />
+          <Stack.Screen name="MyBookings" component={StubMyBookings} />
+          <Stack.Screen name="OwnerRequest" component={StubOwnerRequest} />
         </Stack.Navigator>
       </NavigationContainer>
     </QueryClientProvider>
@@ -308,4 +317,45 @@ describe("NotificationsScreen UC-02.2 mark read & error resync", () => {
       expect(tree.getByTestId("notifications-error-banner")).toBeTruthy();
     }
   );
+});
+
+describe("NotificationsScreen destinations", () => {
+  beforeEach(() => {
+    jest.restoreAllMocks();
+    act(() => {
+      useAuthStore.setState({
+        user: { id: 10, email: "cust@example.com", userRole: 2 },
+        isAuthenticated: true,
+        isLoading: false,
+      });
+    });
+  });
+
+  it.each([
+    ["REFUND_DECIDED", false, "MY_BOOKINGS number"],
+    ["NO_SHOW_DECIDED", true, "MY_BOOKINGS number"],
+    ["OWNER_APPLICATION_DECIDED", true, "OWNER_REQUEST"],
+  ])("opens the destination of %s (already read: %p)", async (type, isRead, destination) => {
+    const item = makeNotification({ id: 61, type, isRead, title: "Mở màn" });
+    jest
+      .spyOn(axiosClient, "get")
+      .mockResolvedValue({ data: { items: [item], unreadCount: 1 } } as never);
+    const patch = jest
+      .spyOn(axiosClient, "patch")
+      .mockResolvedValue({ data: { ...item, isRead: true } } as never);
+    const tree = renderNotifications(createTestQueryClient());
+    fireEvent.press(await tree.findByTestId("notification-item-61"));
+    expect(await tree.findByText(destination)).toBeTruthy();
+    expect(patch).toHaveBeenCalledTimes(isRead ? 0 : 1);
+  });
+
+  it("stays on the list for a type without a destination", async () => {
+    const item = makeNotification({ id: 62, type: "QUESTION_ANSWERED", isRead: true });
+    jest
+      .spyOn(axiosClient, "get")
+      .mockResolvedValue({ data: { items: [item], unreadCount: 0 } } as never);
+    const tree = renderNotifications(createTestQueryClient());
+    fireEvent.press(await tree.findByTestId("notification-item-62"));
+    expect(tree.getByText("Câu hỏi được trả lời")).toBeTruthy();
+  });
 });

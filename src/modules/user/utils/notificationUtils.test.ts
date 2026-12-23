@@ -29,6 +29,18 @@ describe("notificationUtils", () => {
       ["REVIEW_REPLIED", "Phản hồi đánh giá"],
       ["OWNER_APPLICATION_SUBMITTED", "Hồ sơ chủ cơ sở"],
       ["OWNER_APPLICATION_DECIDED", "Kết quả chủ cơ sở"],
+      ["GENERAL", "Chung"],
+      ["BOOKING_CHECKED_IN", "Đã nhận phòng"],
+      ["BOOKING_COMPLETED", "Hoàn tất chuyến đi"],
+      ["REFUND_DECIDED", "Kết quả hoàn tiền"],
+      ["REFUND_BANK_INFO_REQUIRED", "Cần tài khoản nhận tiền"],
+      ["BOOKING_NO_SHOW", "Khách không đến"],
+      ["NO_SHOW_DECIDED", "Kết luận khách không đến"],
+      ["QUESTION_ANSWERED", "Câu hỏi được trả lời"],
+      ["QUESTION_CREATED", "Câu hỏi mới"],
+      ["REVIEW_CREATED", "Đánh giá mới"],
+      ["OWNER_PAYOUT", "Tiền chuyển cho chủ cơ sở"],
+      ["BANK_ACCOUNT_CHANGED", "Tài khoản ngân hàng"],
     ])("maps %s to %s", (type, expected) => {
       expect(getNotificationTypeLabel(type)).toBe(expected);
     });

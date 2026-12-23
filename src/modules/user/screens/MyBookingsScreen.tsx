@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -47,7 +47,9 @@ import { RefundAccountModal } from "@/modules/booking/components/RefundAccountMo
 import { bookingService } from "@/modules/booking/services/bookingService";
 import { reviewService } from "@/modules/location/services/reviewService";
 import { paymentService } from "@/modules/payment/services/paymentService";
+import { ticketCache } from "@/modules/booking/utils/ticketUtils";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { formatVnDateTime, formatVnTimeRange } from "@/shared/utils/vnTime";
 import { useQueryClient } from "@tanstack/react-query";
 
 type Props = NativeStackScreenProps<RootStackParamList, "MyBookings">;
@@ -84,7 +86,11 @@ const getStatusBadge = (status: BookingStatusType) => {
   }
 };
 
-export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
+/** Hours only mean something for hourly stays; nightly ones follow the house times. */
+const hourOf = (booking: UserBookingItem, time?: string | null) =>
+  booking.bookingType === "HOURLY" ? formatVnDateTime(time) : null;
+
+export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
   const queryClient = useQueryClient();
   const [selectedStatus, setSelectedStatus] = useState<
     BookingStatusType | undefined
@@ -171,6 +177,11 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
     void queryClient.invalidateQueries({ queryKey: bookingKeys.all });
   }, [queryClient]);
 
+  const refreshedAt = route.params?.refreshedAt;
+  useEffect(() => {
+    if (refreshedAt) refreshBookings();
+  }, [refreshedAt, refreshBookings]);
+
   /** iOS cannot present a sheet while another one is still closing. */
   const leaveDetailFor = (open: () => void) => {
     setDetailBooking(null);
@@ -232,6 +243,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
         reason: cancelReason.trim() || "Khách hàng yêu cầu hủy",
         ...(cancelPreview.requiresBankInfo ? toRefundAccount(refundAccount) : {}),
       });
+      void ticketCache.remove(cancelTarget.bookingCode);
       resetCancelForm();
       refreshBookings();
       Alert.alert("Đã hủy đơn", res.message || "Hủy đặt phòng thành công.");
@@ -249,6 +261,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
           );
           refreshBookings();
           if (reloaded?.status === BookingStatus.CANCELLED) {
+            void ticketCache.remove(cancelTarget.bookingCode);
             resetCancelForm();
             Alert.alert(
               "Đã hủy đơn",
@@ -378,8 +391,9 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                       {item.location?.name}
                     </Text>
                     <Text style={styles.dateText}>
-                      {formatDateDisplay(item.startDate)} →{" "}
-                      {formatDateDisplay(item.endDate)}
+                      {(item.bookingType === "HOURLY" &&
+                        formatVnTimeRange(item.startTime, item.endTime)) ||
+                        `${formatDateDisplay(item.startDate)} → ${formatDateDisplay(item.endDate)}`}
                     </Text>
                     <Text style={styles.amountText}>
                       {formatVnd(item.totalAmount)} ({item.roomNumber} phòng)
@@ -533,10 +547,14 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
               Địa chỉ: {detailBooking.location?.address}
             </Text>
             <Text style={styles.detailLine}>
-              Nhận phòng: {formatDateDisplay(detailBooking.startDate)}
+              Nhận phòng:{" "}
+              {hourOf(detailBooking, detailBooking.startTime) ??
+                formatDateDisplay(detailBooking.startDate)}
             </Text>
             <Text style={styles.detailLine}>
-              Trả phòng: {formatDateDisplay(detailBooking.endDate)}
+              Trả phòng:{" "}
+              {hourOf(detailBooking, detailBooking.endTime) ??
+                formatDateDisplay(detailBooking.endDate)}
             </Text>
             <Text style={styles.detailLine}>
               Tổng tiền: <Text style={styles.bold}>{formatVnd(detailBooking.totalAmount)}</Text>

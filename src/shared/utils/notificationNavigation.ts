@@ -1,6 +1,9 @@
+import { NavigationProp } from "@react-navigation/native";
+import { RootStackParamList } from "@/app/navigation/types";
+
 export type NotificationNavigationTarget =
   | { screen: "BookingTicket"; params: { bookingCode: string } }
-  | { screen: "MyBookings" }
+  | { screen: "MyBookings"; params: { refreshedAt: number } }
   | { screen: "OwnerRequest" }
   | { screen: "Notifications" };
 
@@ -9,9 +12,16 @@ const BOOKING_LIST_TYPES = new Set([
   "BOOKING_CANCELLED",
   "HOLD_EXPIRED",
   "REFUND_REQUESTED",
+  "PAYMENT_SUCCEEDED",
+  "BOOKING_CHECKED_IN",
+  "BOOKING_COMPLETED",
+  "REFUND_DECIDED",
+  "REFUND_BANK_INFO_REQUIRED",
+  "BOOKING_NO_SHOW",
+  "NO_SHOW_DECIDED",
 ]);
 
-/** Resolves an OS push notification payload to a safe authenticated destination screen. */
+/** Resolves a push payload or a notification item to a safe authenticated destination screen. */
 export const resolveNotificationNavigationTarget = (
   data: unknown
 ): NotificationNavigationTarget => {
@@ -24,14 +34,13 @@ export const resolveNotificationNavigationTarget = (
   const bookingCode =
     typeof record.bookingCode === "string" ? record.bookingCode.trim() : "";
 
-  if (type === "PAYMENT_SUCCEEDED") {
-    return bookingCode
-      ? { screen: "BookingTicket", params: { bookingCode } }
-      : { screen: "Notifications" };
+  if (type === "PAYMENT_SUCCEEDED" && bookingCode) {
+    return { screen: "BookingTicket", params: { bookingCode } };
   }
 
   if (BOOKING_LIST_TYPES.has(type)) {
-    return { screen: "MyBookings" };
+    // The list may already be open or cached; a new value makes it reload.
+    return { screen: "MyBookings", params: { refreshedAt: Date.now() } };
   }
 
   if (type === "OWNER_APPLICATION_DECIDED") {
@@ -39,4 +48,18 @@ export const resolveNotificationNavigationTarget = (
   }
 
   return { screen: "Notifications" };
+};
+
+export const openNotificationTarget = (
+  navigation: Pick<NavigationProp<RootStackParamList>, "navigate">,
+  target: NotificationNavigationTarget
+): void => {
+  switch (target.screen) {
+    case "BookingTicket":
+      return navigation.navigate("BookingTicket", target.params);
+    case "MyBookings":
+      return navigation.navigate("MyBookings", target.params);
+    default:
+      return navigation.navigate(target.screen);
+  }
 };
