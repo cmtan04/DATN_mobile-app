@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
 
@@ -39,7 +40,7 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
       style={styles.overlay}
       behavior="padding"
     >
-      <View style={styles.sheet}>
+      <SafeAreaView style={styles.sheet} edges={["bottom"]}>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
             {title}
@@ -59,7 +60,7 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
         >
           {children}
         </ScrollView>
-      </View>
+      </SafeAreaView>
     </KeyboardAvoidingView>
   </Modal>
 );

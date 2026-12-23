@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
@@ -24,6 +25,7 @@ import {
   useCreateBooking,
 } from "../hooks/useBookingQueries";
 import { nightlyPriceOf } from "@/shared/utils/rentalPrice";
+import { resolveMediaUrl } from "@/shared/utils/media";
 import {
   addDays,
   calculateNights,
@@ -212,8 +214,7 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
     );
   }
 
-  const thumbnailUrl =
-    location?.media?.[0]?.url || "https://via.placeholder.com/300x200";
+  const thumbnailUrl = resolveMediaUrl(location?.media?.[0]?.url);
 
   return (
     <View style={styles.container}>
@@ -224,7 +225,10 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
         {/* Location Summary */}
         <View style={styles.card}>
           <View style={styles.locationRow}>
-            <Image source={{ uri: thumbnailUrl }} style={styles.thumb} />
+            <Image
+              source={thumbnailUrl ? { uri: thumbnailUrl } : undefined}
+              style={styles.thumb}
+            />
             <View style={styles.locationInfo}>
               <Text style={styles.locationName} numberOfLines={2}>
                 {location?.name}
@@ -383,7 +387,7 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
       </ScrollView>
 
       {/* Sticky Footer */}
-      <View style={styles.footer}>
+      <SafeAreaView style={styles.footer} edges={["bottom"]}>
         <View>
           <Text style={styles.footerLabel}>Cọc trước (15%)</Text>
           <Text style={styles.footerPrice}>{formatVnd(depositAmount)}</Text>
@@ -404,7 +408,7 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
             </Text>
           )}
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
 
       <DateRangeModal
         visible={dateModalVisible}

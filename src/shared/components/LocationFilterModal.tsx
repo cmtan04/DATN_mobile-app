@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Pressable,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
 import {
@@ -373,7 +374,7 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
             </View>
           </ScrollView>
 
-          <View style={styles.footer}>
+          <SafeAreaView style={styles.footer} edges={["bottom"]}>
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={handleApply}
@@ -381,7 +382,7 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
             >
               <Text style={styles.applyText}>Áp Dụng Bộ Lọc</Text>
             </TouchableOpacity>
-          </View>
+          </SafeAreaView>
         </View>
       </View>
     </Modal>

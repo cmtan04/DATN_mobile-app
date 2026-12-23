@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
 import {
@@ -96,9 +97,14 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={onClose}
+    >
       <View style={styles.overlay}>
-        <View style={styles.sheet}>
+        <SafeAreaView style={styles.sheet} edges={["bottom"]}>
           <View style={styles.header}>
             <Text style={styles.title}>
               {singleDay ? "Chọn ngày thuê" : "Chọn ngày nhận & trả phòng"}
@@ -211,7 +217,7 @@ const DateRangeSheet: React.FC<DateRangeModalProps> = ({
               {singleDay ? "Xác nhận" : `Xác nhận (${nights} đêm)`}
             </Text>
           </TouchableOpacity>
-        </View>
+        </SafeAreaView>
       </View>
     </Modal>
   );
@@ -228,7 +234,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: theme.radius.xl,
     borderTopRightRadius: theme.radius.xl,
     padding: theme.spacing.lg,
-    paddingBottom: theme.spacing.xxl,
   },
   header: {
     flexDirection: "row",

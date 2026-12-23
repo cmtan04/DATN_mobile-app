@@ -1,6 +1,8 @@
 import { beforeEach, expect, it, jest } from "@jest/globals";
 import React from "react";
+import { Image } from "react-native";
 import { render, screen } from "@testing-library/react-native";
+import { resolveMediaUrl } from "@/shared/utils/media";
 import { LocationBookingScreen } from "./LocationBookingScreen";
 import { useLocationDetailQuery } from "@/modules/location/hooks/useLocationQueries";
 import { useAvailableRooms } from "../hooks/useBookingQueries";
@@ -61,4 +63,14 @@ it("still shows a nightly booking in nights", () => {
   );
   expect(screen.getByText(/800\.000 đ x 2 đêm x 1 phòng/)).toBeTruthy();
   expect(screen.getByText("800.000 đ / đêm")).toBeTruthy();
+});
+
+it("loads a photo stored on our own server", () => {
+  renderScreen(
+    { bookingType: "NIGHTLY", startDate: "2030-05-10", endDate: "2030-05-12" },
+    { price: 800000, priceUnit: "VND", media: [{ url: "uploads/villa.jpg" }] }
+  );
+  expect(screen.UNSAFE_getAllByType(Image)[0].props.source).toEqual({
+    uri: resolveMediaUrl("uploads/villa.jpg"),
+  });
 });
