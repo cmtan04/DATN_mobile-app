@@ -7,6 +7,7 @@ import React from "react";
 import { Alert } from "react-native";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { NavigationContainer } from "@react-navigation/native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axiosClient } from "@/shared/api/axiosClient";
 import { locationCatalog } from "@/shared/api/locationCatalog";
@@ -18,6 +19,10 @@ import { LocationQuestionsSection } from "@/modules/location/components/Location
 import { questionService } from "@/modules/location/services/questionService";
 import { paymentService } from "@/modules/payment/services/paymentService";
 import { MyBookingsScreen } from "@/modules/user/screens/MyBookingsScreen";
+import { NotificationsScreen } from "@/modules/user/screens/NotificationsScreen";
+import * as mobileApi from "@/shared/api/axiosClient";
+import { useNotificationStream } from "@/shared/hooks/useNotificationStream";
+import { userService } from "@/modules/user/services/userService";
 import { useAuthStore } from "@/shared/stores/authStore";
 
 jest.mock("react-native-qrcode-svg", () => () => null);
@@ -89,6 +94,57 @@ const nodeHttpAdapter = (config: InternalAxiosRequestConfig): Promise<AxiosRespo
     if (bodyStr) req.write(bodyStr);
     req.end();
   });
+
+/** Enough of XMLHttpRequest for react-native-sse, passing on data as it arrives. */
+class StreamingXhr {
+  static LOADING = 3;
+  static DONE = 4;
+  static live = new Set<StreamingXhr>();
+  readyState = 0;
+  status = 0;
+  responseText = "";
+  onreadystatechange?: () => void;
+  onerror?: () => void;
+  private url = "";
+  private headers: Record<string, string> = {};
+  private req?: http.ClientRequest;
+  open(_method: string, url: string) {
+    this.url = url;
+  }
+  setRequestHeader(name: string, value: string) {
+    this.headers[name] = value;
+  }
+  private move(state: number) {
+    this.readyState = state;
+    act(() => this.onreadystatechange?.());
+  }
+  send() {
+    this.req = http.get(this.url, { headers: this.headers }, (res) => {
+      StreamingXhr.live.add(this);
+      this.status = res.statusCode ?? 0;
+      res.on("data", (chunk: Buffer) => {
+        this.responseText += chunk.toString("utf8");
+        this.move(StreamingXhr.LOADING);
+      });
+      res.on("end", () => this.move(StreamingXhr.DONE));
+      res.on("error", () => undefined);
+    });
+    this.req.on("error", () => this.onerror?.());
+  }
+  abort() {
+    StreamingXhr.live.delete(this);
+    this.req?.destroy();
+  }
+}
+
+const LiveNotifications = () => {
+  useNotificationStream();
+  return (
+    <NavigationContainer>
+      <NotificationsScreen />
+    </NavigationContainer>
+  );
+};
 
 interface ReadyMsg {
   type: "ready";
@@ -333,5 +389,38 @@ describeLive("Customer API sync against a real backend", () => {
     );
     const [answered] = (await questionService.getLocationQuestions(locationId)).data;
     expect(answered).toMatchObject({ answer: "Có, đủ dụng cụ.", isMine: false });
+  }, 40_000);
+
+  it("shows the answer to a question at once, without pulling to refresh", async () => {
+    const realXhr = global.XMLHttpRequest;
+    global.XMLHttpRequest = StreamingXhr as never;
+    jest.replaceProperty(mobileApi, "BASE_URL", LIVE_URL);
+    try {
+      await signIn(fixture.customer);
+      await questionService.createQuestion(fixture.locationId, "Có chỗ để xe không?");
+      show(<LiveNotifications />);
+      await waitFor(() => expect(StreamingXhr.live.size).toBe(1), SLOW);
+      const items = () => screen.queryAllByTestId(/^notification-item-/).length;
+      const before = (await userService.getMyNotifications()).items.length;
+      await waitFor(() => expect(items()).toBe(before), SLOW);
+
+      const host = axios.create({ baseURL: LIVE_URL, adapter: nodeHttpAdapter });
+      const login = await host.post("/auth/sign-in", {
+        email: fixture.owner.email,
+        password: fixture.password,
+        audience: "cms",
+      });
+      const headers = { Authorization: `Bearer ${login.data.accessToken}` };
+      const { data } = await host.get("/owner/questions", { headers });
+      const asked = data.data.find((q: { content: string }) => q.content === "Có chỗ để xe không?");
+      await host.patch(`/owner/questions/${asked.id}/answer`, { answer: "Có, miễn phí." }, { headers });
+
+      await waitFor(() => expect(items()).toBe(before + 1), SLOW);
+
+      await act(() => useAuthStore.getState().logout());
+      expect(StreamingXhr.live.size).toBe(0);
+    } finally {
+      global.XMLHttpRequest = realXhr;
+    }
   }, 40_000);
 });
