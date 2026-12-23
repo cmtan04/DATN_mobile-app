@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import React from "react";
-import { Alert, Linking, Modal } from "react-native";
+import { Alert, Image, Linking, Modal } from "react-native";
+import { resolveMediaUrl } from "@/shared/utils/media";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { bookingService } from "@/modules/booking/services/bookingService";
@@ -518,5 +519,19 @@ describe("MyBookingsScreen freshness and hours", () => {
     fireEvent.press(screen.getByText("Thử lại"));
     expect(await screen.findByText("Villa 9")).toBeTruthy();
     expect(screen.queryByLabelText("Mở vé BK-7, Villa 7")).toBeNull();
+  });
+
+  it("loads a photo stored on our own server", async () => {
+    const booking = makeBooking();
+    jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(
+      listOf([
+        { ...booking, location: { ...booking.location, thumbnailUrl: "uploads/villa.jpg" } },
+      ])
+    );
+    renderScreen();
+    await screen.findByText("Villa 9");
+    expect(screen.UNSAFE_getAllByType(Image)[0].props.source).toEqual({
+      uri: resolveMediaUrl("uploads/villa.jpg"),
+    });
   });
 });

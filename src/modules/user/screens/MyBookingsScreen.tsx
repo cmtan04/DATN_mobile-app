@@ -16,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
@@ -52,6 +53,7 @@ import { reviewService } from "@/modules/location/services/reviewService";
 import { paymentService } from "@/modules/payment/services/paymentService";
 import { ticketCache } from "@/modules/booking/utils/ticketUtils";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { resolveMediaUrl } from "@/shared/utils/media";
 import { formatVnDateTime, formatVnTimeRange } from "@/shared/utils/vnTime";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -382,6 +384,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
           }
           renderItem={({ item }) => {
             const badge = getStatusBadge(item.status);
+            const thumbnailUrl = resolveMediaUrl(item.location?.thumbnailUrl);
             return (
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
@@ -400,11 +403,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
 
                 <View style={styles.cardBody}>
                   <Image
-                    source={{
-                      uri:
-                        item.location?.thumbnailUrl ||
-                        "https://via.placeholder.com/150",
-                    }}
+                    source={thumbnailUrl ? { uri: thumbnailUrl } : undefined}
                     style={styles.thumb}
                   />
                   <View style={styles.infoCol}>
@@ -742,7 +741,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
         onRequestClose={() => setReviewTarget(null)}
       >
         <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding">
-          <View style={styles.modalSheet}>
+          <SafeAreaView style={styles.modalSheet} edges={["bottom"]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Đánh giá địa điểm</Text>
               <TouchableOpacity onPress={() => setReviewTarget(null)}>
@@ -778,7 +777,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
                 {isSubmittingReview ? "Đang gửi..." : "Gửi đánh giá"}
               </Text>
             </TouchableOpacity>
-          </View>
+          </SafeAreaView>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -909,6 +908,7 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "flex-end",
     gap: theme.spacing.sm,
     marginTop: theme.spacing.md,
