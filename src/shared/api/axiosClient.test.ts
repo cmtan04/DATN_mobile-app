@@ -37,7 +37,7 @@ describe("axiosClient 401 refresh interceptor", () => {
     expect(postSpy).not.toHaveBeenCalled();
   });
 
-  it("clears all session data and triggers sessionExpiredHandler when refresh fails", async () => {
+  it("clears all session data and triggers sessionExpiredHandler when the server refuses the refresh", async () => {
     seedMockSecureStore({
       accessToken: "expired-acc",
       refreshToken: "expired-ref",
@@ -49,7 +49,7 @@ describe("axiosClient 401 refresh interceptor", () => {
     const onExpired = jest.fn();
     setSessionExpiredHandler(onExpired);
 
-    jest.spyOn(axios, "post").mockRejectedValueOnce(new Error("Invalid refresh"));
+    jest.spyOn(axios, "post").mockRejectedValueOnce({ response: { status: 401 } });
     const responseInterceptor = (axiosClient.interceptors.response as unknown as {
       handlers: Array<{ rejected: (err: unknown) => Promise<unknown> }>;
     }).handlers[0].rejected;
@@ -67,5 +67,30 @@ describe("axiosClient 401 refresh interceptor", () => {
     expect(snap.fcmPushToken).toBeUndefined();
     expect(snap["ticket_cache_BK-1"]).toBeUndefined();
     expect(onExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the session when the refresh never got an answer", async () => {
+    const session = { accessToken: "expired-acc", refreshToken: "ref" };
+    seedMockSecureStore(session);
+    const onExpired = jest.fn();
+    setSessionExpiredHandler(onExpired);
+    const refreshSpy = jest
+      .spyOn(axios, "post")
+      .mockRejectedValueOnce(new Error("Network Error"));
+    const responseInterceptor = (axiosClient.interceptors.response as unknown as {
+      handlers: Array<{ rejected: (err: unknown) => Promise<unknown> }>;
+    }).handlers[0].rejected;
+
+    await expect(
+      responseInterceptor({
+        response: { status: 401 },
+        config: { url: "/users/me", headers: {} },
+      })
+    ).rejects.toThrow("Network Error");
+
+    // Without a limit, a stalled connection holds the app on its splash screen.
+    expect(refreshSpy.mock.calls[0]?.[2]).toMatchObject({ timeout: 30000 });
+    expect(getMockSecureStoreSnapshot()).toEqual(session);
+    expect(onExpired).not.toHaveBeenCalled();
   });
 });

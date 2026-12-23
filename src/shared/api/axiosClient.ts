@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { secureStorage } from "../services/secureStore";
+import { isSessionRefused } from "../utils/apiError";
 import { isMockModeEnabled, mobileMockAdapter } from "../services/mock";
 
 export const BASE_URL =
@@ -88,9 +89,11 @@ axiosClient.interceptors.response.use(
     isRefreshing = true;
 
     try {
-      const response = await axios.post(`${BASE_URL}/auth/refresh-token`, {
-        refreshToken,
-      });
+      const response = await axios.post(
+        `${BASE_URL}/auth/refresh-token`,
+        { refreshToken },
+        { timeout: axiosClient.defaults.timeout }
+      );
 
       const { accessToken: newAccessToken, refreshToken: newRefreshToken } =
         response.data;
@@ -109,8 +112,10 @@ axiosClient.interceptors.response.use(
       pendingRequests.forEach(({ reject }) => reject(refreshErr));
       pendingRequests = [];
 
-      await secureStorage.clearAllSessionData();
-      sessionExpiredHandler?.();
+      if (isSessionRefused(refreshErr)) {
+        await secureStorage.clearAllSessionData();
+        sessionExpiredHandler?.();
+      }
       return Promise.reject(refreshErr);
     } finally {
       isRefreshing = false;

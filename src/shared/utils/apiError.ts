@@ -17,6 +17,13 @@ const isGenericHttpMessage = (msg: string): boolean => {
   return GENERIC_HTTP_PHRASES.has(normalized);
 };
 
+/** Only the server can end a session: no answer, a 5xx or a closed tunnel says nothing about it. */
+export const isSessionRefused = (error: unknown): boolean => {
+  const status = (error as { response?: { status?: number } } | null)?.response
+    ?.status;
+  return status === 401 || status === 403;
+};
+
 interface ApiErrorLike {
   code?: string;
   message?: string;

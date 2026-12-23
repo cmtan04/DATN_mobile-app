@@ -6,6 +6,7 @@ import {
   ADMIN_PORTAL_BLOCKED_MESSAGE,
   isClientPortalUser,
 } from "../utils/authValidation";
+import { isSessionRefused } from "../utils/apiError";
 
 let logoutCleanupHandler: (() => void) | null = null;
 
@@ -23,7 +24,7 @@ interface AuthState {
   initializeAuth: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>((set) => {
+export const useAuthStore = create<AuthState>((set, get) => {
   // Register session expired handler to automatically wipe device session and reset auth state
   setSessionExpiredHandler(() => {
     void secureStorage.clearAllSessionData();
@@ -43,12 +44,18 @@ export const useAuthStore = create<AuthState>((set) => {
         set({ user: null, isAuthenticated: false, isLoading: false });
         throw new Error(ADMIN_PORTAL_BLOCKED_MESSAGE);
       }
+      // A session kept while offline may belong to another account.
+      if ((await secureStorage.getUser())?.id !== user.id) {
+        await secureStorage.clearAllSessionData();
+      }
       await secureStorage.setTokens(accessToken, refreshToken);
+      await secureStorage.setUser(user);
       set({ user, isAuthenticated: true, isLoading: false });
     },
 
     setUser: (user: User | null) => {
       set({ user });
+      if (user && get().isAuthenticated) void secureStorage.setUser(user);
     },
 
     logout: async () => {
@@ -82,8 +89,27 @@ export const useAuthStore = create<AuthState>((set) => {
         if (!isClientPortalUser(response.data)) {
           throw new Error(ADMIN_PORTAL_BLOCKED_MESSAGE);
         }
+        // A login cut short leaves its tokens next to the last account's tickets.
+        // No saved user means an older version saved them, for this same account.
+        const savedUser = await secureStorage.getUser();
+        if (savedUser && savedUser.id !== response.data.id) {
+          const [access, refresh] = await Promise.all([
+            secureStorage.getAccessToken(),
+            secureStorage.getRefreshToken(),
+          ]);
+          await secureStorage.clearAllSessionData();
+          await secureStorage.setTokens(access ?? "", refresh ?? "");
+        }
+        await secureStorage.setUser(response.data);
         set({ user: response.data, isAuthenticated: true, isLoading: false });
-      } catch {
+      } catch (error) {
+        const isAdmin =
+          error instanceof Error && error.message === ADMIN_PORTAL_BLOCKED_MESSAGE;
+        if (!isAdmin && !isSessionRefused(error)) {
+          const user = await secureStorage.getUser();
+          set({ user, isAuthenticated: Boolean(user), isLoading: false });
+          return;
+        }
         await secureStorage.clearAllSessionData();
         logoutCleanupHandler?.();
         set({ user: null, isAuthenticated: false, isLoading: false });
