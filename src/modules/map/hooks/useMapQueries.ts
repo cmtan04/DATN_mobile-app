@@ -18,12 +18,7 @@ export const useNearbyLocationsQuery = (params: LocationRadiusSearchParam) => {
 
   return useQuery({
     queryKey: mapKeys.nearby(normalized),
-    queryFn: () =>
-      mapService.getNearbyLocations({
-        ...normalized,
-        page: normalized.page ?? 1,
-        limit: normalized.limit ?? 50,
-      }),
+    queryFn: () => mapService.getNearbyLocations(normalized),
     enabled:
       Number.isFinite(params.lat) &&
       Number.isFinite(params.lng) &&
