@@ -2,17 +2,25 @@ import { fork, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import * as http from "node:http";
 import * as path from "node:path";
-import {
+import axios, {
   AxiosError,
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from "axios";
-import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
+import React from "react";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { axiosClient } from "@/shared/api/axiosClient";
 import { authService } from "@/modules/auth/services/authService";
 import { bookingService } from "@/modules/booking/services/bookingService";
 import { useAuthStore } from "@/shared/stores/authStore";
 import { BookingStatus } from "@/shared/types";
+import type { LocationDetail } from "@/shared/types/location";
+import { nightlyPriceOf } from "@/shared/utils/rentalPrice";
+import {
+  AvailabilityCheckerCard,
+  type BookingPrefillParams,
+} from "@/modules/location/components/AvailabilityCheckerCard";
 
 const describeLive = process.env.LIVE_E2E === "1" ? describe : describe.skip;
 const BE_DIR = path.resolve(__dirname, "../../be-datn");
@@ -25,6 +33,9 @@ const nodeHttpAdapter = (config: InternalAxiosRequestConfig): Promise<AxiosRespo
       ? config.url
       : `${(config.baseURL || LIVE_URL).replace(/\/+$/, "")}/${(config.url || "").replace(/^\/+/, "")}`;
     const target = new URL(rawUrl);
+    for (const [k, v] of Object.entries((config.params ?? {}) as Record<string, unknown>)) {
+      if (v !== undefined && v !== null) target.searchParams.set(k, String(v));
+    }
     const bodyStr =
       typeof config.data === "string"
         ? config.data
@@ -153,4 +164,66 @@ describeLive("UC-05.1 live full-stack mobile QR ticket flow", () => {
     expect(ticket.qrTicketToken.startsWith("STH1.")).toBe(true);
     expect(ticket.location.name).toBe("UC05 Villa");
   });
+
+  it("quotes and books an hourly-only place by the hour from the availability card", async () => {
+    // axiosClient always sends the signed-in customer's token.
+    const ownerClient = axios.create({ baseURL: LIVE_URL, adapter: nodeHttpAdapter });
+    const ownerLogin = await ownerClient.post("/auth/sign-in", {
+      email: fixture.owner.email,
+      password: fixture.password,
+      audience: "cms",
+    });
+    const { data: types } = await axiosClient.get("/locations/location-types");
+    const { data: created } = await ownerClient.post(
+      "/owner/location",
+      {
+        name: "E2E Hourly Room",
+        price: 150000,
+        priceUnit: "VND/giờ",
+        hourlyPrice: 150000,
+        minHours: 3,
+        area: 20,
+        maxGuestCount: 4,
+        quantity: 2,
+        locationTypeId: types[0].id,
+        media: [{ type: "image", url: "https://example.com/a.jpg" }],
+        address: {
+          fullAddress: "1 Test",
+          province: "Hà Nội",
+          district: "Tây Hồ",
+          country: "Việt Nam",
+          lat: 21,
+          lng: 105,
+        },
+      },
+      { headers: { Authorization: `Bearer ${ownerLogin.data.accessToken}` } }
+    );
+    const { data: place } = await axiosClient.get<LocationDetail>(
+      `/locations/${created.id}`
+    );
+
+    const onProceedBooking = jest.fn<(prefill: BookingPrefillParams) => void>();
+    render(
+      <AvailabilityCheckerCard
+        locationId={place.id}
+        nightlyPrice={nightlyPriceOf(place)}
+        hourlyPrice={place.hourlyPrice}
+        minHours={place.minHours}
+        onProceedBooking={onProceedBooking}
+      />
+    );
+    fireEvent.press(screen.getByTestId("availability-check-btn"));
+    expect(await screen.findByText("450.000 đ", {}, { timeout: 10_000 })).toBeTruthy();
+    fireEvent.press(screen.getByTestId("availability-book-btn"));
+
+    const { roomCount, ...window } = onProceedBooking.mock.calls[0][0];
+    const booking = await bookingService.createBooking({
+      locationId: place.id,
+      ...window,
+      roomNumber: roomCount,
+      currency: "VND",
+    });
+    expect(booking.bookingType).toBe("HOURLY");
+    expect(Number(booking.totalAmount)).toBe(450000);
+  }, 30_000);
 });
