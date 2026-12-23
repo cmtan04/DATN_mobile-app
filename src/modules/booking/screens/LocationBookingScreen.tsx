@@ -86,7 +86,10 @@ export const LocationBookingScreen: React.FC<Props> = ({ route, navigation }) =>
           endTime: paramEndTime,
           roomCount: roomNumber,
         }
-      : { locationId, bookingType: "NIGHTLY", startDate, endDate, roomCount: roomNumber }
+      : { locationId, bookingType: "NIGHTLY", startDate, endDate, roomCount: roomNumber },
+    true,
+    // The place page asked the same question: always ask again before paying
+    0
   );
 
   const createBookingMutation = useCreateBooking();

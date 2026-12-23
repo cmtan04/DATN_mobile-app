@@ -67,6 +67,8 @@ const HOURS = Array.from(
 
 const formatHour = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
+const monthOf = (day: string) => parseLocalDate(day).getMonth() + 1;
+
 const daysFrom = (start: string, count: number): string[] =>
   Array.from({ length: count }, (_, index) =>
     toApiDateString(addDays(parseLocalDate(start), index))
@@ -127,7 +129,9 @@ export const AvailabilityCheckerCard: React.FC<
   const [dateModalVisible, setDateModalVisible] = useState(false);
   const strip = useRef<ScrollView>(null);
 
-  const stripDays = daysFrom(stripStart, STRIP_DAYS);
+  const firstDay = stripStart > today ? stripStart : today;
+  const stripDays = daysFrom(firstDay, STRIP_DAYS);
+  const stripMonths = new Set([firstDay, stripDays[STRIP_DAYS - 1]].map(monthOf));
   const nightCounts = useNightCounts(locationId, isHourly ? [] : stripDays);
 
   const isPastHour = (hour: number) =>
@@ -163,13 +167,16 @@ export const AvailabilityCheckerCard: React.FC<
     isPicked,
     30_000
   );
-  const quote = quoteQuery.data;
+  // A cached quote is not shown while it is checked again, or when that fails
+  const quote =
+    quoteQuery.isFetching || quoteQuery.isError ? undefined : quoteQuery.data;
   const freeRooms = quote?.availableRooms ?? 0;
 
   useEffect(() => {
     if (freeRooms > 0 && roomCount > freeRooms) setRoomCount(freeRooms);
   }, [freeRooms, roomCount]);
 
+  const canAddRoom = !quote || roomCount < freeRooms;
   const canProceed = !isOwner && freeRooms >= roomCount;
 
   const handleBookPress = () => {
@@ -203,7 +210,9 @@ export const AvailabilityCheckerCard: React.FC<
   };
 
   const hint = isHourly
-    ? !hours
+    ? shortestStay > CLOSING_HOUR - OPENING_HOUR
+      ? `Chỗ này thuê tối thiểu ${shortestStay} giờ, dài hơn khung 07:00–23:00 nên chưa đặt được trên ứng dụng.`
+      : !hours
       ? `Chạm giờ bắt đầu, tối thiểu ${shortestStay} giờ.`
       : hours.isOpen
         ? "Chạm giờ cuối để thuê lâu hơn."
@@ -275,7 +284,7 @@ export const AvailabilityCheckerCard: React.FC<
         <Text style={styles.dateText}>
           {isHourly
             ? `${WEEKDAYS[parseLocalDate(hourDate).getDay()]}, ${formatDateDisplay(hourDate)}`
-            : `Tháng ${parseLocalDate(stripStart).getMonth() + 1}`}
+            : `Tháng ${[...stripMonths].join(" – ")}`}
         </Text>
         <TouchableOpacity
           testID="availability-date-btn"
@@ -323,7 +332,7 @@ export const AvailabilityCheckerCard: React.FC<
                 testID={`day-${day}`}
                 caption={day === today ? "Hôm nay" : WEEKDAYS[date.getDay()]}
                 text={
-                  date.getDate() === 1 && day !== stripStart
+                  date.getDate() === 1 && day !== firstDay
                     ? `1/${date.getMonth() + 1}`
                     : String(date.getDate())
                 }
@@ -362,15 +371,21 @@ export const AvailabilityCheckerCard: React.FC<
             accessibilityLabel="Tăng số phòng"
             hitSlop={6}
             testID="availability-room-plus"
+            disabled={!canAddRoom}
+            accessibilityState={{ disabled: !canAddRoom }}
             onPress={() => setRoomCount(roomCount + 1)}
             style={styles.stepperBtn}
           >
-            <Ionicons name="add" size={16} color={theme.colors.foreground} />
+            <Ionicons
+              name="add"
+              size={16}
+              color={canAddRoom ? theme.colors.foreground : theme.colors.mutedForeground}
+            />
           </TouchableOpacity>
         </View>
       </View>
 
-      {quoteQuery.isError && !quote ? (
+      {quoteQuery.isError && !quoteQuery.isFetching ? (
         <View style={styles.errorBanner}>
           <Text style={styles.errorText}>
             {extractApiErrorMessage(
@@ -391,7 +406,7 @@ export const AvailabilityCheckerCard: React.FC<
       <View style={styles.quoteRow}>
         <View style={styles.quoteInfo} accessibilityLiveRegion="polite">
           <Text style={styles.quoteText}>{periodText || "Chưa chọn thời gian"}</Text>
-          {isPicked && quoteQuery.isLoading && (
+          {isPicked && quoteQuery.isFetching && (
             <ActivityIndicator
               size="small"
               color={theme.colors.primary}

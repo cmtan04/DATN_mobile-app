@@ -55,15 +55,24 @@ const firstOfMonth = (dateStr: string): Date => {
 const CountedDateRangeSheet: React.FC<
   DateRangeModalProps & { locationId: number }
 > = (props) => {
-  const [month, setMonth] = useState(() => firstOfMonth(props.initialStartDate));
+  // Every month seen so far: a stay may span two, and its sold-out nights still count
+  const [months, setMonths] = useState(() => [firstOfMonth(props.initialStartDate)]);
   const today = toApiDateString(new Date());
-  const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const days = Array.from({ length: lastDay }, (_, index) =>
-    toApiDateString(addDays(month, index))
-  ).filter((day) => day >= today);
+  const days = months
+    .flatMap((month) => {
+      const lastDay = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+      return Array.from({ length: lastDay }, (_, index) =>
+        toApiDateString(addDays(month, index))
+      );
+    })
+    .filter((day) => day >= today);
   const roomCounts = useNightCounts(props.locationId, days);
+  const showMonth = (month: Date) =>
+    setMonths((seen) =>
+      seen.some((other) => other.getTime() === month.getTime()) ? seen : [...seen, month]
+    );
   return (
-    <DateRangeSheet {...props} roomCounts={roomCounts} onMonthChange={setMonth} />
+    <DateRangeSheet {...props} roomCounts={roomCounts} onMonthChange={showMonth} />
   );
 };
 

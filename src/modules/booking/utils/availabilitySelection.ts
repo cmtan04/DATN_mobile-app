@@ -56,7 +56,8 @@ export const hourCounts = (windows: RoomCounts, minHours: number): RoomCounts =>
       }
     }
     const most = Math.max(0, ...covering.map((count) => count ?? 0));
-    if (most > 0) counts[hour] = most;
+    if (covering.length === 0) counts[hour] = null;
+    else if (most > 0) counts[hour] = most;
     else if (covering.includes(undefined)) counts[hour] = undefined;
     else counts[hour] = covering.includes(null) ? null : 0;
   }

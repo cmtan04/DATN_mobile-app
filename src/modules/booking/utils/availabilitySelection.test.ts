@@ -53,6 +53,11 @@ describe("hours", () => {
     expect(hourCounts({ ...windows, 7: undefined }, 2)[7]).toBeUndefined();
   });
 
+  it("does not call hours sold out when no stay fits the day", () => {
+    expect(hourCounts({}, 17)[12]).toBeNull();
+    expect(pickHour(null, 12, {}, 17)).toBeNull();
+  });
+
   it("starts with the minimum stay and grows with the second tap", () => {
     const first = pickHour(null, 14, windows, 2);
     expect(first).toEqual({ start: 14, end: 16, isOpen: true });

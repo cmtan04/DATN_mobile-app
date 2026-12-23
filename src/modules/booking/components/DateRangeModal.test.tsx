@@ -93,6 +93,16 @@ describe("rooms under each day", () => {
     expect(get).toHaveBeenCalledTimes(22 + 30);
   });
 
+  it("remembers a sold-out night of the month before", async () => {
+    open(12);
+    await screen.findByLabelText("13/05/2030, hết phòng");
+    fireEvent.press(screen.getByLabelText("12/05/2030, còn 4 phòng"));
+    fireEvent.press(screen.getByLabelText("Tháng sau"));
+    fireEvent.press(await screen.findByLabelText("02/06/2030, còn 4 phòng"));
+    // 13 May is sold out in between, so the stay starts again here
+    expect(screen.getByText("Xác nhận (1 đêm)")).toBeTruthy();
+  });
+
   it("asks for nothing without a place", () => {
     const { get } = open();
     expect(screen.getByLabelText("13/05/2030")).toBeEnabled();
