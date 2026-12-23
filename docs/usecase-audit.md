@@ -86,7 +86,10 @@
 - **Verification**: `NotificationsScreen.test.tsx`, `e2e/uc02-notifications.e2e.test.tsx`, and `e2e/uc02-live-fullstack.e2e.test.tsx`.
 
 ### `UC-02.3`: Nhận thông báo thời gian thực (SSE Web Stream)
-- **Status**: `[N/A]` (Desktop Web & Web CMS only)
+- **Status**: `[PASS]` (added to mobile on `2026-12-23`; needs no Firebase, so it also works in Expo Go)
+- **Main Flow**: `useNotificationStream` (mounted in `RootNavigator`) listens to `GET /notifications/stream/:userId` with `react-native-sse` while a customer is signed in and the app is open; every new notification refreshes notifications, bookings and place questions.
+- **Alt/Exception Flows**: lost network or server restart (retry after 5 s, up to 60 s), expired session (renewed before reconnecting), app in the background (closed, reopened with the app), logout (closed): **PASS**.
+- **Verification**: `useNotificationStream.test.tsx`, `e2e/uc07-customer-api-live.e2e.test.tsx`.
 
 ### `UC-02.4`: Đăng ký thiết bị nhận thông báo (FCM Device Token)
 - **Status**: `[PASS]`
