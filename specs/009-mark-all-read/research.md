@@ -9,7 +9,7 @@
 ## R2. Cập nhật sau khi có xác nhận
 
 - **Decision**: Khi thành công: hủy lần tải đang chạy, đặt những mục có trong danh sách lúc bấm thành đã đọc, số chưa đọc bằng số mục chưa đọc đến sau đó, rồi tải lại.
-- **Rationale**: Hủy lần tải cũ để nó không ghi đè bằng dữ liệu trước thao tác. Thông báo đến qua SSE trong lúc chờ không bị hiện nhầm là đã đọc, kể cả khi lần tải lại lỗi.
+- **Rationale**: Hủy lần tải cũ để nó không ghi đè bằng dữ liệu trước thao tác. Thông báo đến qua SSE trong lúc chờ không bị hiện nhầm là đã đọc, kể cả khi lần tải lại lỗi. Trang cũ tải xong đúng lúc đang chờ cũng được coi là đến sau: còn dấu chưa đọc cho tới lần tải lại.
 - **Alternatives considered**: Đổi giao diện trước rồi hoàn lại khi lỗi (trái FR-003); chỉ tải lại (dấu chưa đọc còn thêm một nhịp).
 
 ## R3. Điều kiện hiện nút
