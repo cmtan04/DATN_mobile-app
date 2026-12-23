@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { KeyboardAvoidingView, StyleSheet } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { AppProviders } from "./src/app/providers/AppProviders";
 import { RootNavigator } from "./src/app/navigation/RootNavigator";
@@ -16,7 +17,10 @@ function AppContent() {
     <>
       <StatusBar style="dark" />
       <MockModeBadge />
-      <RootNavigator />
+      {/* Covers every screen; modals are separate windows and wrap themselves */}
+      <KeyboardAvoidingView style={styles.root} behavior="padding">
+        <RootNavigator />
+      </KeyboardAvoidingView>
     </>
   );
 }
@@ -28,3 +32,7 @@ export default function App() {
     </AppProviders>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});

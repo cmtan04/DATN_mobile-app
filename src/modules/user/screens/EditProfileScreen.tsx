@@ -136,6 +136,7 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.avatarSection}>
         <TouchableOpacity

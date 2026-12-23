@@ -170,6 +170,7 @@ export const LocationDetailScreen: React.FC<Props> = ({
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <ScrollView
         ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >

@@ -2,7 +2,6 @@ import React from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -38,7 +37,7 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
   >
     <KeyboardAvoidingView
       style={styles.overlay}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
     >
       <View style={styles.sheet}>
         <View style={styles.header}>

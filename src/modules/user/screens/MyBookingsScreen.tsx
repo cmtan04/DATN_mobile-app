@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  KeyboardAvoidingView,
   ActivityIndicator,
   Alert,
   FlatList,
@@ -740,7 +741,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
         animationType="fade"
         onRequestClose={() => setReviewTarget(null)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding">
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Đánh giá địa điểm</Text>
@@ -778,7 +779,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

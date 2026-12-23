@@ -27,6 +27,7 @@ export const MainTabNavigator: React.FC = () => {
           fontWeight: "700",
           color: theme.colors.primary,
         },
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.mutedForeground,
         tabBarStyle: {
