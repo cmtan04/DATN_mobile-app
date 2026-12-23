@@ -4,6 +4,8 @@ import {
   seedMockSecureStore,
   getMockSecureStoreSnapshot,
 } from "../../test/setup";
+import { ticketCache } from "@/modules/booking/utils/ticketUtils";
+import { BookingTicketResponse } from "@/shared/types";
 import { secureStorage } from "./secureStore";
 
 describe("secureStorage.clearAllSessionData", () => {
@@ -42,5 +44,18 @@ describe("secureStorage.clearAllSessionData", () => {
     await expect(secureStorage.clearAllSessionData()).resolves.toBeUndefined();
     expect(getMockSecureStoreSnapshot().accessToken).toBeUndefined();
     expect(getMockSecureStoreSnapshot().ticket_cache_index).toBeUndefined();
+  });
+
+  it("deletes tickets written by ticketCache.save", async () => {
+    await ticketCache.save({
+      bookingCode: "BK-V2",
+      qrTicketToken: "STH1.payload.sig",
+      status: 2,
+    } as BookingTicketResponse);
+    expect(await ticketCache.get("BK-V2")).not.toBeNull();
+
+    await secureStorage.clearAllSessionData();
+
+    expect(getMockSecureStoreSnapshot()).toEqual({});
   });
 });

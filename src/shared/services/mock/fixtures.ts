@@ -61,7 +61,7 @@ export const MOCK_MOBILE_LOCATIONS = [
       { id: 12, type: "image", url: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800" },
     ],
     services: MOCK_MOBILE_SERVICES.map((s) => ({ ...s, isFree: true })),
-    owner: { id: 102, fullName: "Trần Quốc Bảo", phoneNumber: "0987654321", avatarUrl: null },
+    owner: { id: 102, fullName: "Trần Quốc Bảo", avatarUrl: null },
     createdAt: "2026-11-01T08:00:00.000Z",
   },
   {
@@ -96,7 +96,7 @@ export const MOCK_MOBILE_LOCATIONS = [
       { id: 21, type: "image", url: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800" },
     ],
     services: MOCK_MOBILE_SERVICES.map((s) => ({ ...s, isFree: true })),
-    owner: { id: 102, fullName: "Trần Quốc Bảo", phoneNumber: "0987654321", avatarUrl: null },
+    owner: { id: 102, fullName: "Trần Quốc Bảo", avatarUrl: null },
     createdAt: "2026-11-05T08:00:00.000Z",
   },
   {
@@ -131,7 +131,7 @@ export const MOCK_MOBILE_LOCATIONS = [
       { id: 31, type: "image", url: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?w=800" },
     ],
     services: MOCK_MOBILE_SERVICES.map((s) => ({ ...s, isFree: true })),
-    owner: { id: 102, fullName: "Trần Quốc Bảo", phoneNumber: "0987654321", avatarUrl: null },
+    owner: { id: 102, fullName: "Trần Quốc Bảo", avatarUrl: null },
     createdAt: "2026-11-08T08:00:00.000Z",
   },
 ];

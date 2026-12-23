@@ -276,11 +276,9 @@ export const LocationDetailScreen: React.FC<Props> = ({
               <Text style={styles.hostName}>
                 Chủ nhà: {location.owner?.fullName || "Chủ nhà"}
               </Text>
-              {location.owner?.phoneNumber ? (
-                <Text style={styles.hostPhone}>
-                  SĐT: {location.owner.phoneNumber}
-                </Text>
-              ) : null}
+              <Text style={styles.hostPhone}>
+                Số điện thoại hiện trên vé từ 72 giờ trước giờ nhận phòng.
+              </Text>
             </View>
           </View>
           {isOwner ? (

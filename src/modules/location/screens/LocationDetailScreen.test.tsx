@@ -80,7 +80,6 @@ describe("LocationDetailScreen", () => {
         owner: {
           id: 5,
           fullName: "Trần Thị Minh",
-          phoneNumber: "0909123456",
           avatarUrl: "/uploads/host.jpg",
         },
         address: { fullAddress: "Đà Lạt, Lâm Đồng" },
@@ -108,6 +107,7 @@ describe("LocationDetailScreen", () => {
     expect(screen.queryByText(/Superhost/)).toBeNull();
 
     expect(screen.getByText(/Trần Thị Minh/)).toBeTruthy();
+    expect(screen.getByText(/72 giờ trước giờ nhận phòng/)).toBeTruthy();
     expect(screen.getByText("4 phòng")).toBeTruthy();
     expect(screen.getByText(/Tối thiểu 2 giờ/)).toBeTruthy();
   });
@@ -125,7 +125,7 @@ describe("LocationDetailScreen", () => {
         nightlyPrice: null,
         isActive: true,
         isLocked: false,
-        owner: { id: 5, fullName: "Chủ", phoneNumber: null },
+        owner: { id: 5, fullName: "Chủ" },
         address: null,
         type: null,
         media: [],
@@ -171,7 +171,7 @@ describe("LocationDetailScreen", () => {
         reviewCount: 2,
         isActive: true,
         isLocked: false,
-        owner: { id: 5, fullName: "Chính Chủ", phoneNumber: null },
+        owner: { id: 5, fullName: "Chính Chủ" },
         address: null,
         type: null,
         media: [],

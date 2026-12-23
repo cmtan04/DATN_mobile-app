@@ -23,6 +23,7 @@ export interface LocationType {
   code: string; // "HOMESTAY" | "VILLA" | "HOTEL" | "ALL"
   typeUnit?: string; // "căn" | "phòng"
   canHaveMultiRoom?: boolean;
+  isActive?: boolean;
 }
 
 export interface LocationMedia {
@@ -35,7 +36,6 @@ export interface LocationMedia {
 export interface LocationOwner {
   id: number;
   fullName: string | null;
-  phoneNumber: string | null;
   avatarUrl?: string | null;
   email?: string;
 }
@@ -54,6 +54,21 @@ export interface ServiceCatalogItem {
   name: string;
   icon?: string | null;
   isActive?: boolean;
+}
+
+export interface LocationQuestion {
+  id: number;
+  content: string;
+  answer: string | null;
+  answeredAt: string | null;
+  createdAt: string;
+  isMine: boolean;
+  asker: { fullName: string | null; avatarUrl: string | null };
+}
+
+export interface GetLocationQuestionsResponse {
+  data: LocationQuestion[];
+  meta: { page: number; limit: number; total: number; totalPages: number };
 }
 
 export interface LocationReview {

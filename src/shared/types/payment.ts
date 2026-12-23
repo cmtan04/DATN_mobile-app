@@ -36,9 +36,26 @@ export interface CheckoutPaymentResponse {
 export interface CancelBookingRequest {
   bookingCode: string;
   reason?: string;
-  bankName?: string;
+  bankBin?: string;
   accountNumber?: string;
   accountHolder?: string;
+}
+
+export interface Bank {
+  bin: string;
+  name: string;
+}
+
+export interface UpdateRefundAccountRequest {
+  bookingCode: string;
+  bankBin: string;
+  accountNumber: string;
+  accountHolder: string;
+}
+
+export interface UpdateRefundAccountResponse {
+  bookingCode: string;
+  refundStatus: string;
 }
 
 export interface CancelBookingResponse {
