@@ -88,7 +88,7 @@ export const PaymentResultScreen: React.FC<Props> = ({ route, navigation }) => {
                 : styles.primaryBtnText
             }
           >
-            Xem chuyến đi của tôi
+            Xem lịch sử đặt phòng
           </Text>
         </TouchableOpacity>
 

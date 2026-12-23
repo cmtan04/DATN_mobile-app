@@ -766,7 +766,7 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
                   <Ionicons
                     name={star <= reviewRating ? "star" : "star-outline"}
                     size={28}
-                    color={theme.colors.warning}
+                    color={theme.colors.accent}
                   />
                 </TouchableOpacity>
               ))}
