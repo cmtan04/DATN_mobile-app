@@ -272,6 +272,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   loginBtn: {
+    alignSelf: "stretch",
     marginTop: theme.spacing.lg,
     backgroundColor: theme.colors.primary,
     paddingHorizontal: theme.spacing.xl,
@@ -280,6 +281,7 @@ const styles = StyleSheet.create({
   },
   loginBtnText: {
     ...theme.typography.bodyLarge,
+    textAlign: "center",
     color: theme.colors.surface,
     fontWeight: "700",
   },

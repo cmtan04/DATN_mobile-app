@@ -65,6 +65,9 @@ export const AuthInput: React.FC<AuthInputProps> = ({
             onPress={() => setIsSecure(!isSecure)}
             style={styles.trailingIcon}
             activeOpacity={0.7}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={isSecure ? "Hiện mật khẩu" : "Ẩn mật khẩu"}
           >
             <Ionicons
               name={isSecure ? "eye-outline" : "eye-off-outline"}

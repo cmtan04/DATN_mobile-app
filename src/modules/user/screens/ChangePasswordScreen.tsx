@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -13,6 +12,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { AuthInput } from "@/modules/auth/components/AuthInput";
 import { isValidPassword } from "@/shared/utils/authValidation";
 import { useChangePassword } from "../hooks/useUserQueries";
 
@@ -71,34 +71,31 @@ export const ChangePasswordScreen: React.FC<Props> = ({ navigation }) => {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.card}>
-        <Text style={styles.label}>Mật khẩu hiện tại</Text>
-        <TextInput
-          style={styles.input}
+        <AuthInput
+          label="Mật khẩu hiện tại"
+          isPassword
+          autoCapitalize="none"
           value={currentPassword}
           onChangeText={setCurrentPassword}
-          secureTextEntry
           placeholder="Nhập mật khẩu hiện tại"
-          placeholderTextColor={theme.colors.mutedForeground}
         />
 
-        <Text style={styles.label}>Mật khẩu mới</Text>
-        <TextInput
-          style={styles.input}
+        <AuthInput
+          label="Mật khẩu mới"
+          isPassword
+          autoCapitalize="none"
           value={newPassword}
           onChangeText={setNewPassword}
-          secureTextEntry
           placeholder="Tối thiểu 6 ký tự"
-          placeholderTextColor={theme.colors.mutedForeground}
         />
 
-        <Text style={styles.label}>Xác nhận mật khẩu mới</Text>
-        <TextInput
-          style={styles.input}
+        <AuthInput
+          label="Xác nhận mật khẩu mới"
+          isPassword
+          autoCapitalize="none"
           value={confirmPassword}
           onChangeText={setConfirmPassword}
-          secureTextEntry
           placeholder="Nhập lại mật khẩu mới"
-          placeholderTextColor={theme.colors.mutedForeground}
         />
       </View>
 
@@ -134,23 +131,6 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     padding: theme.spacing.lg,
     ...theme.shadows.card,
-  },
-  label: {
-    ...theme.typography.body,
-    color: theme.colors.foreground,
-    fontWeight: "600",
-    marginBottom: 6,
-    marginTop: theme.spacing.md,
-  },
-  input: {
-    backgroundColor: theme.colors.background,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: 12,
-    ...theme.typography.body,
-    color: theme.colors.foreground,
   },
   submitBtn: {
     backgroundColor: theme.colors.primary,
