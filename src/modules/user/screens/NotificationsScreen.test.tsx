@@ -358,4 +358,70 @@ describe("NotificationsScreen destinations", () => {
     fireEvent.press(await tree.findByTestId("notification-item-62"));
     expect(tree.getByText("Câu hỏi được trả lời")).toBeTruthy();
   });
+
+  describe("older notifications", () => {
+    const pageOf = (page: number) =>
+      page === 1
+        ? Array.from({ length: 100 }, (_, i) => makeNotification({ id: 150 - i }))
+        : // The first one repeats page 1: a new notification pushed it down.
+          Array.from({ length: 51 }, (_, i) => makeNotification({ id: 51 - i }));
+    const shown = (tree: ReturnType<typeof render>) =>
+      tree.getByTestId("notifications-list").props.data.length;
+
+    it("loads them, hides the button at the end, and keeps them after a refresh", async () => {
+      const getSpy = jest.spyOn(axiosClient, "get").mockImplementation((async (
+        _url: string,
+        config: { params: { page?: number } }
+      ) => ({ data: { items: pageOf(config.params.page ?? 1), unreadCount: 150 } })) as never);
+      const tree = renderNotifications(createTestQueryClient());
+      await waitFor(() => expect(shown(tree)).toBe(100));
+
+      fireEvent.press(tree.getByText("Xem thông báo cũ hơn"));
+      await waitFor(() => expect(shown(tree)).toBe(150));
+      expect(tree.queryByText("Xem thông báo cũ hơn")).toBeNull();
+
+      getSpy.mockClear();
+      await act(async () => {
+        tree.getByTestId("notifications-list").props.refreshControl.props.onRefresh();
+      });
+      await waitFor(() => expect(getSpy).toHaveBeenCalledTimes(2));
+      expect(shown(tree)).toBe(150);
+    });
+
+    it("still offers older ones when a full page repeats an item", async () => {
+      jest.spyOn(axiosClient, "get").mockImplementation((async (
+        _url: string,
+        config: { params: { page?: number } }
+      ) => ({
+        data: {
+          items: Array.from({ length: 100 }, (_, i) =>
+            makeNotification({ id: (config.params.page ? 201 : 300) - i })
+          ),
+          unreadCount: 250,
+        },
+      })) as never);
+      const tree = renderNotifications(createTestQueryClient());
+      await waitFor(() => expect(shown(tree)).toBe(100));
+      fireEvent.press(tree.getByText("Xem thông báo cũ hơn"));
+      await waitFor(() => expect(shown(tree)).toBe(199));
+      await waitFor(() => expect(tree.getByText("Xem thông báo cũ hơn")).toBeTruthy());
+    });
+
+    it("keeps the list and the button when they cannot be loaded", async () => {
+      jest.spyOn(axiosClient, "get").mockImplementation((async (
+        _url: string,
+        config: { params: { page?: number } }
+      ) => {
+        if (config.params.page) throw new Error("Network Error");
+        return { data: { items: pageOf(1), unreadCount: 150 } };
+      }) as never);
+      const tree = renderNotifications(createTestQueryClient());
+      await waitFor(() => expect(shown(tree)).toBe(100));
+
+      fireEvent.press(tree.getByText("Xem thông báo cũ hơn"));
+      await waitFor(() => expect(tree.getByTestId("notifications-error-banner")).toBeTruthy());
+      expect(shown(tree)).toBe(100);
+      expect(tree.getByText("Xem thông báo cũ hơn")).toBeTruthy();
+    });
+  });
 });

@@ -39,10 +39,10 @@ export const userService = {
     return response.data;
   },
 
-  getMyNotifications: async (): Promise<NotificationListResponse> => {
+  getMyNotifications: async (page = 1): Promise<NotificationListResponse> => {
     const response = await axiosClient.get<NotificationListResponse | NotificationItem[]>(
       "/notifications/me",
-      { params: { includeUnreadCount: true } }
+      { params: { includeUnreadCount: true, ...(page > 1 && { page }) } }
     );
     return normalizeNotificationListResponse(response.data);
   },

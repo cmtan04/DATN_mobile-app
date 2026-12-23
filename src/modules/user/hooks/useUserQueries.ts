@@ -59,14 +59,56 @@ export const useOwnerRequest = () => {
   });
 };
 
+/** The server sends this many per page. */
+const NOTIFICATION_PAGE_SIZE = 100;
+
 export const useNotifications = (enabled = true) => {
+  const queryClient = useQueryClient();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const userId = useAuthStore((s) => s.user?.id ?? null);
-  return useQuery({
-    queryKey: userKeys.notifications(userId),
-    queryFn: () => userService.getMyNotifications(),
+  const queryKey = userKeys.notifications(userId);
+  const query = useQuery({
+    queryKey,
+    queryFn: async (): Promise<NotificationListResponse> => {
+      const pages =
+        queryClient.getQueryData<NotificationListResponse>(queryKey)?.pages ?? 1;
+      const lists = await Promise.all(
+        Array.from({ length: pages }, (_, index) =>
+          userService.getMyNotifications(index + 1)
+        )
+      );
+      // A new notification moves others to the next page, so ids can repeat.
+      const byId = new Map(
+        lists.flatMap(({ items }) => items).map((item) => [item.id, item])
+      );
+      return {
+        items: [...byId.values()],
+        unreadCount: lists[0].unreadCount,
+        pages,
+        hasOlder: lists[pages - 1].items.length >= NOTIFICATION_PAGE_SIZE,
+      };
+    },
     enabled: enabled && isAuthenticated && Boolean(userId),
   });
+
+  const pages = query.data?.pages ?? 1;
+  const setPages = (next: number) =>
+    queryClient.setQueryData<NotificationListResponse>(
+      queryKey,
+      (current) => current && { ...current, pages: next }
+    );
+
+  return {
+    ...query,
+    hasOlder: query.data?.hasOlder ?? false,
+    /** False when they could not be loaded; the list then stays as it was. */
+    loadOlder: async (): Promise<boolean> => {
+      setPages(pages + 1);
+      const { isError } = await query.refetch();
+      if (isError) setPages(pages);
+      return !isError;
+    },
+  };
 };
 
 export const useMarkNotificationRead = () => {
@@ -93,6 +135,7 @@ export const useMarkNotificationRead = () => {
           return { ...item, ...updatedItem, isRead: true };
         });
         return {
+          ...prev,
           items,
           unreadCount: wasUnread
             ? Math.max(0, prev.unreadCount - 1)
