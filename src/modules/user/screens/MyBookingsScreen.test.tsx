@@ -1,18 +1,58 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import React from "react";
-import { Alert } from "react-native";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { Alert, Linking, Modal } from "react-native";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { bookingService } from "@/modules/booking/services/bookingService";
 import { paymentService } from "@/modules/payment/services/paymentService";
+import { GetUserBookingsResponse, UserBookingItem } from "@/shared/types";
 import { MyBookingsScreen } from "./MyBookingsScreen";
 
 const futureDate = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
+const makeBooking = (over: Partial<UserBookingItem> = {}): UserBookingItem => ({
+  id: 9,
+  bookingCode: "BK-9",
+  bookingType: "NIGHTLY",
+  startDate: futureDate(10),
+  endDate: futureDate(11),
+  roomNumber: 1,
+  status: 3,
+  totalAmount: 2000000,
+  currency: "VND",
+  createdAt: new Date().toISOString(),
+  paymentStatus: 5,
+  depositAmount: 300000,
+  refundAmount: 300000,
+  location: { id: 2, name: "Villa 9", price: 2000000, priceUnit: "đêm", area: 50, address: "DN", thumbnailUrl: "" },
+  ...over,
+});
+
+const listOf = (data: UserBookingItem[], page = 1, totalPages = 1): GetUserBookingsResponse => ({
+  data,
+  meta: { page, limit: 20, total: data.length, totalPages },
+  summary: { allCount: data.length, confirmedCount: 0, completedCount: 0, cancelledCount: 0 },
+});
+
+const fillAccount = async () => {
+  fireEvent.press(await screen.findByLabelText("Chọn ngân hàng Vietcombank"));
+  fireEvent.changeText(screen.getByLabelText("Số tài khoản nhận tiền"), "0123456789");
+  fireEvent.changeText(screen.getByLabelText("Tên chủ tài khoản"), "Nguyen Van A");
+};
+
+/** The test Modal never reports its native dismissal. */
+const finishSheetDismissal = () =>
+  act(() => {
+    screen.UNSAFE_getAllByType(Modal).forEach((m) => m.props.onDismiss?.());
+  });
+
 const renderScreen = (navigation = { navigate: jest.fn() }) => {
   const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, gcTime: 0 },
+      mutations: { retry: false, gcTime: 0 },
+    },
   });
   return {
     navigation,
@@ -80,7 +120,7 @@ describe("MyBookingsScreen (UC-04.3–UC-04.5)", () => {
     await waitFor(() => {
       expect(getByText("Đơn chưa thanh toán (hủy không mất phí).")).toBeTruthy();
     });
-    expect(queryByPlaceholderText("Tên ngân hàng nhận hoàn tiền")).toBeNull();
+    expect(queryByPlaceholderText("Số tài khoản nhận tiền")).toBeNull();
 
     fireEvent.press(getByText("Xác nhận hủy phòng"));
     await waitFor(() => {
@@ -122,7 +162,7 @@ describe("MyBookingsScreen (UC-04.3–UC-04.5)", () => {
 
     fireEvent.press(getByText("Hủy đơn"));
     await waitFor(() => {
-      expect(getByPlaceholderText("Tên ngân hàng nhận hoàn tiền")).toBeTruthy();
+      expect(getByPlaceholderText("Số tài khoản nhận tiền")).toBeTruthy();
     });
     fireEvent.press(getByText("Xác nhận hủy phòng"));
     expect(cancelSpy).not.toHaveBeenCalled();
@@ -130,5 +170,130 @@ describe("MyBookingsScreen (UC-04.3–UC-04.5)", () => {
       "Thiếu thông tin",
       expect.stringContaining("ngân hàng")
     );
+  });
+});
+
+describe("MyBookingsScreen refunds", () => {
+  beforeEach(() => {
+    jest.restoreAllMocks();
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    jest
+      .spyOn(paymentService, "getBanks")
+      .mockResolvedValue([{ bin: "970436", name: "Vietcombank" }]);
+  });
+
+  const paid = { status: 2, paymentStatus: 1, refundAmount: null } as const;
+
+  it("cancels with the chosen bank code", async () => {
+    jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(listOf([makeBooking(paid)]));
+    let finish!: () => void;
+    const cancel = jest
+      .spyOn(paymentService, "cancelBooking")
+      .mockReturnValue(
+        new Promise((resolve) => {
+          finish = () => resolve({ message: "Đã hủy" } as never);
+        })
+      );
+    renderScreen();
+    fireEvent.press(await screen.findByText("Hủy đơn"));
+    await fillAccount();
+    const confirm = screen.getByText("Xác nhận hủy phòng");
+    fireEvent.press(confirm);
+    fireEvent.press(confirm);
+    await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
+    expect(cancel).toHaveBeenCalledWith({
+      bookingCode: "BK-9",
+      reason: "Khách hàng yêu cầu hủy",
+      bankBin: "970436",
+      accountNumber: "0123456789",
+      accountHolder: "NGUYEN VAN A",
+    });
+    finish();
+    await waitFor(() => expect(screen.queryByText("Xác nhận hủy phòng")).toBeNull());
+  });
+
+  it.each([
+    [400, true],
+    [404, false],
+    [409, false],
+  ])("reloads when cancelling fails with %i; form stays open: %p", async (status, stays) => {
+    const list = jest
+      .spyOn(bookingService, "getMyBookings")
+      .mockResolvedValue(listOf([makeBooking(paid)]));
+    jest.spyOn(paymentService, "cancelBooking").mockRejectedValue({
+      response: { status, data: { message: "Không hủy được" } },
+    });
+    renderScreen();
+    fireEvent.press(await screen.findByText("Hủy đơn"));
+    await fillAccount();
+    fireEvent.press(screen.getByText("Xác nhận hủy phòng"));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    expect(Alert.alert).toHaveBeenCalledWith("Hủy thất bại", "Không hủy được");
+    expect(Boolean(screen.queryByText("Xác nhận hủy phòng"))).toBe(stays);
+  });
+
+  it("shows why a refund was rejected, who cancelled, and opens Zalo", async () => {
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    jest.spyOn(bookingService, "getMyBookings").mockResolvedValue(
+      listOf([
+        makeBooking({
+          refundStatus: "REJECTED",
+          refundRejectReason: "Đã nhận phòng",
+          supportZalo: "0912345678",
+          cancelledByAdmin: true,
+          cancelReason: "Phòng gặp sự cố",
+        }),
+      ])
+    );
+    renderScreen();
+    expect(await screen.findByText(/Đã từ chối hoàn tiền/)).toBeTruthy();
+    expect(screen.getByText("Lý do từ chối: Đã nhận phòng")).toBeTruthy();
+    expect(screen.getByText("Quản trị viên đã hủy đơn: Phòng gặp sự cố")).toBeTruthy();
+    expect(screen.queryByText("Cập nhật tài khoản")).toBeNull();
+    fireEvent.press(screen.getByText("Zalo hỗ trợ: 0912345678"));
+    expect(open).toHaveBeenCalledWith("https://zalo.me/0912345678");
+  });
+
+  const needsBank = {
+    refundStatus: "NEEDS_BANK_INFO",
+    refundBankUpdateReason: "Sai tên",
+  };
+
+  it("drops loaded pages and refetches after an account update from page 2", async () => {
+    const list = jest
+      .spyOn(bookingService, "getMyBookings")
+      .mockImplementation(async (params) =>
+        params?.page === 2
+          ? listOf([makeBooking({ id: 10, bookingCode: "BK-10", ...needsBank })], 2, 2)
+          : listOf([makeBooking()], 1, 2)
+      );
+    jest
+      .spyOn(paymentService, "updateRefundAccount")
+      .mockResolvedValue({ bookingCode: "BK-10", refundStatus: "PENDING" });
+    renderScreen();
+    fireEvent.press(await screen.findByText("Tải thêm"));
+    fireEvent.press(await screen.findByText("Cập nhật tài khoản"));
+    expect(await screen.findByText("Lý do: Sai tên")).toBeTruthy();
+    await fillAccount();
+    fireEvent.press(screen.getByLabelText("Gửi tài khoản nhận tiền"));
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }))
+    );
+    expect(await screen.findByText("#BK-9")).toBeTruthy();
+    expect(screen.queryByText("#BK-10")).toBeNull();
+  });
+
+  it("closes the detail before opening the account form", async () => {
+    jest
+      .spyOn(bookingService, "getMyBookings")
+      .mockResolvedValue(listOf([makeBooking(needsBank)]));
+    renderScreen();
+    fireEvent.press(await screen.findByText("Xem chi tiết"));
+    const sheet = within(screen.getByTestId("booking-detail"));
+    fireEvent.press(sheet.getByText("Cập nhật tài khoản"));
+    expect(screen.queryByTestId("booking-detail")).toBeNull();
+    expect(screen.queryByText("Cập nhật tài khoản nhận tiền")).toBeNull();
+    finishSheetDismissal();
+    expect(await screen.findByText("Cập nhật tài khoản nhận tiền")).toBeTruthy();
   });
 });

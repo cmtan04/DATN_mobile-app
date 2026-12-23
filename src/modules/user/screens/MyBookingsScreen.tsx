@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Image,
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -32,6 +33,16 @@ import {
   formatDateDisplay,
   formatVnd,
 } from "@/modules/booking/utils/bookingUtils";
+import {
+  EMPTY_REFUND_ACCOUNT,
+  describeFormError,
+  toRefundAccount,
+  validateRefundAccount,
+} from "@/modules/booking/utils/refundUtils";
+import { BookingOutcomeNotice } from "@/modules/booking/components/BookingOutcomeNotice";
+import { BookingSheet } from "@/modules/booking/components/BookingSheet";
+import { RefundAccountFields } from "@/modules/booking/components/RefundAccountFields";
+import { RefundAccountModal } from "@/modules/booking/components/RefundAccountModal";
 import { bookingService } from "@/modules/booking/services/bookingService";
 import { reviewService } from "@/modules/location/services/reviewService";
 import { paymentService } from "@/modules/payment/services/paymentService";
@@ -84,10 +95,13 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
     null
   );
   const [cancelReason, setCancelReason] = useState("");
-  const [bankName, setBankName] = useState("");
-  const [accountNumber, setAccountNumber] = useState("");
-  const [accountHolder, setAccountHolder] = useState("");
+  const [refundAccount, setRefundAccount] = useState(EMPTY_REFUND_ACCOUNT);
+  const [accountTarget, setAccountTarget] = useState<UserBookingItem | null>(
+    null
+  );
   const [isProcessing, setIsProcessing] = useState(false);
+  const isCancelling = useRef(false);
+  const openAfterDetail = useRef<(() => void) | null>(null);
   const [reviewTarget, setReviewTarget] = useState<UserBookingItem | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
@@ -141,9 +155,22 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
   const resetCancelForm = () => {
     setCancelTarget(null);
     setCancelReason("");
-    setBankName("");
-    setAccountNumber("");
-    setAccountHolder("");
+    setRefundAccount(EMPTY_REFUND_ACCOUNT);
+  };
+
+  /** Loaded pages and the open detail are copies, so refetching alone leaves them stale. */
+  const refreshBookings = useCallback(() => {
+    setPage(1);
+    setExtraBookings([]);
+    setDetailBooking(null);
+    void queryClient.invalidateQueries({ queryKey: bookingKeys.all });
+  }, [queryClient]);
+
+  /** iOS cannot present a sheet while another one is still closing. */
+  const leaveDetailFor = (open: () => void) => {
+    setDetailBooking(null);
+    if (Platform.OS === "ios") openAfterDetail.current = open;
+    else open();
   };
 
   const handleContinuePayment = async (item: UserBookingItem) => {
@@ -182,36 +209,26 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleConfirmCancel = async () => {
-    if (!cancelTarget || !cancelPreview) return;
+    if (!cancelTarget || !cancelPreview || isCancelling.current) return;
 
-    if (
-      cancelPreview.requiresBankInfo &&
-      (!bankName.trim() || !accountNumber.trim() || !accountHolder.trim())
-    ) {
-      Alert.alert(
-        "Thiếu thông tin",
-        "Vui lòng nhập đầy đủ tên ngân hàng, số tài khoản và tên chủ tài khoản để nhận hoàn tiền."
-      );
+    const problem = cancelPreview.requiresBankInfo
+      ? validateRefundAccount(refundAccount)
+      : null;
+    if (problem) {
+      Alert.alert("Thiếu thông tin", problem);
       return;
     }
 
+    isCancelling.current = true;
     setIsProcessing(true);
     try {
       const res = await paymentService.cancelBooking({
         bookingCode: cancelTarget.bookingCode,
         reason: cancelReason.trim() || "Khách hàng yêu cầu hủy",
-        ...(cancelPreview.requiresBankInfo
-          ? {
-              bankName: bankName.trim(),
-              accountNumber: accountNumber.trim(),
-              accountHolder: accountHolder.trim().toUpperCase(),
-            }
-          : {}),
+        ...(cancelPreview.requiresBankInfo ? toRefundAccount(refundAccount) : {}),
       });
       resetCancelForm();
-      setPage(1);
-      setExtraBookings([]);
-      queryClient.invalidateQueries({ queryKey: bookingKeys.all });
+      refreshBookings();
       Alert.alert("Đã hủy đơn", res.message || "Hủy đặt phòng thành công.");
     } catch (err: unknown) {
       const status = (err as { response?: { status?: number } })?.response?.status;
@@ -225,11 +242,9 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
           const reloaded = check.data.find(
             (b) => b.bookingCode === cancelTarget.bookingCode
           );
-          queryClient.invalidateQueries({ queryKey: bookingKeys.all });
+          refreshBookings();
           if (reloaded?.status === BookingStatus.CANCELLED) {
             resetCancelForm();
-            setPage(1);
-            setExtraBookings([]);
             Alert.alert(
               "Đã hủy đơn",
               "Đơn đã được hủy. Liên kết thanh toán PayOS đang được đóng tự động."
@@ -240,11 +255,16 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
           // Fall through to error alert
         }
       }
-      Alert.alert(
-        "Hủy thất bại",
-        extractApiErrorMessage(err, "Không thể hủy đơn lúc này.")
+      const { message, isStale } = describeFormError(
+        err,
+        "Không thể hủy đơn lúc này."
       );
+      if (isStale) resetCancelForm();
+      // 400 also covers a booking that was cancelled or marked no-show meanwhile.
+      if (isStale || status === 400) refreshBookings();
+      Alert.alert("Hủy thất bại", message);
     } finally {
+      isCancelling.current = false;
       setIsProcessing(false);
     }
   };
@@ -361,6 +381,11 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
                     </Text>
                   </View>
                 </View>
+
+                <BookingOutcomeNotice
+                  booking={item}
+                  onUpdateAccount={() => setAccountTarget(item)}
+                />
 
                 <View style={styles.actionsRow}>
                   <TouchableOpacity
@@ -481,169 +506,144 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation }) => {
       )}
 
       {/* Detail Modal */}
-      <Modal visible={Boolean(detailBooking)} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Chi tiết đơn đặt phòng</Text>
-              <TouchableOpacity onPress={() => setDetailBooking(null)}>
-                <Ionicons name="close" size={24} color={theme.colors.foreground} />
+      <BookingSheet
+        visible={Boolean(detailBooking)}
+        title="Chi tiết đơn đặt phòng"
+        onClose={() => setDetailBooking(null)}
+        onDismiss={() => {
+          openAfterDetail.current?.();
+          openAfterDetail.current = null;
+        }}
+      >
+        {detailBooking && (
+          <View testID="booking-detail" style={{ gap: theme.spacing.sm }}>
+            <Text style={styles.detailLine}>
+              Mã đơn: <Text style={styles.bold}>{detailBooking.bookingCode}</Text>
+            </Text>
+            <Text style={styles.detailLine}>
+              Địa điểm: <Text style={styles.bold}>{detailBooking.location?.name}</Text>
+            </Text>
+            <Text style={styles.detailLine}>
+              Địa chỉ: {detailBooking.location?.address}
+            </Text>
+            <Text style={styles.detailLine}>
+              Nhận phòng: {formatDateDisplay(detailBooking.startDate)}
+            </Text>
+            <Text style={styles.detailLine}>
+              Trả phòng: {formatDateDisplay(detailBooking.endDate)}
+            </Text>
+            <Text style={styles.detailLine}>
+              Tổng tiền: <Text style={styles.bold}>{formatVnd(detailBooking.totalAmount)}</Text>
+            </Text>
+            <Text style={styles.detailLine}>
+              Thanh toán:{" "}
+              <Text style={styles.bold}>
+                {typeof detailBooking.paymentStatus === "number"
+                  ? (PAYMENT_STATUS_LABELS[detailBooking.paymentStatus] ?? "Chưa xác định")
+                  : "Chưa có thông tin thanh toán"}
+              </Text>
+            </Text>
+            {typeof detailBooking.depositAmount === "number" && (
+              <Text style={styles.detailLine}>
+                Tiền cọc:{" "}
+                <Text style={styles.bold}>{formatVnd(detailBooking.depositAmount)}</Text>
+              </Text>
+            )}
+            {detailBooking.holdExpiresAt && (
+              <Text style={styles.detailLine}>
+                Hạn giữ chỗ: {detailBooking.holdExpiresAt}
+              </Text>
+            )}
+            <BookingOutcomeNotice
+              booking={detailBooking}
+              onUpdateAccount={() =>
+                leaveDetailFor(() => setAccountTarget(detailBooking))
+              }
+            />
+            {detailBooking.status === BookingStatus.CONFIRMED && (
+              <TouchableOpacity
+                style={[styles.primaryAction, { marginTop: theme.spacing.md }]}
+                onPress={() => {
+                  const target = detailBooking;
+                  setDetailBooking(null);
+                  navigation.navigate("BookingTicket", {
+                    bookingCode: target.bookingCode,
+                    booking: target,
+                  });
+                }}
+              >
+                <Text style={styles.primaryActionText}>
+                  Mở vé điện tử QR Check-in
+                </Text>
               </TouchableOpacity>
-            </View>
-            {detailBooking && (
-              <View style={{ gap: theme.spacing.sm }}>
-                <Text style={styles.detailLine}>
-                  Mã đơn: <Text style={styles.bold}>{detailBooking.bookingCode}</Text>
-                </Text>
-                <Text style={styles.detailLine}>
-                  Địa điểm: <Text style={styles.bold}>{detailBooking.location?.name}</Text>
-                </Text>
-                <Text style={styles.detailLine}>
-                  Địa chỉ: {detailBooking.location?.address}
-                </Text>
-                <Text style={styles.detailLine}>
-                  Nhận phòng: {formatDateDisplay(detailBooking.startDate)}
-                </Text>
-                <Text style={styles.detailLine}>
-                  Trả phòng: {formatDateDisplay(detailBooking.endDate)}
-                </Text>
-                <Text style={styles.detailLine}>
-                  Tổng tiền: <Text style={styles.bold}>{formatVnd(detailBooking.totalAmount)}</Text>
-                </Text>
-                <Text style={styles.detailLine}>
-                  Thanh toán:{" "}
-                  <Text style={styles.bold}>
-                    {typeof detailBooking.paymentStatus === "number"
-                      ? (PAYMENT_STATUS_LABELS[detailBooking.paymentStatus] ?? "Chưa xác định")
-                      : "Chưa có thông tin thanh toán"}
-                  </Text>
-                </Text>
-                {typeof detailBooking.depositAmount === "number" && (
-                  <Text style={styles.detailLine}>
-                    Tiền cọc:{" "}
-                    <Text style={styles.bold}>{formatVnd(detailBooking.depositAmount)}</Text>
-                  </Text>
-                )}
-                {detailBooking.holdExpiresAt && (
-                  <Text style={styles.detailLine}>
-                    Hạn giữ chỗ: {detailBooking.holdExpiresAt}
-                  </Text>
-                )}
-                {detailBooking.refundStatus && (
-                  <Text style={styles.detailLine}>
-                    Hoàn tiền:{" "}
-                    <Text style={styles.bold}>
-                      {detailBooking.refundStatus} ({formatVnd(detailBooking.refundAmount ?? 0)})
-                    </Text>
-                  </Text>
-                )}
-                {detailBooking.status === BookingStatus.CONFIRMED && (
-                  <TouchableOpacity
-                    style={[styles.primaryAction, { marginTop: theme.spacing.md }]}
-                    onPress={() => {
-                      const target = detailBooking;
-                      setDetailBooking(null);
-                      navigation.navigate("BookingTicket", {
-                        bookingCode: target.bookingCode,
-                        booking: target,
-                      });
-                    }}
-                  >
-                    <Text style={styles.primaryActionText}>
-                      Mở vé điện tử QR Check-in
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
             )}
           </View>
-        </View>
-      </Modal>
+        )}
+      </BookingSheet>
+
+      {accountTarget && (
+        <RefundAccountModal
+          bookingCode={accountTarget.bookingCode}
+          reason={accountTarget.refundBankUpdateReason}
+          onClose={() => setAccountTarget(null)}
+          onChanged={refreshBookings}
+        />
+      )}
 
       {/* Cancel Modal */}
-      <Modal visible={Boolean(cancelTarget)} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Hủy đặt phòng & Hoàn tiền</Text>
-              <TouchableOpacity onPress={resetCancelForm}>
-                <Ionicons name="close" size={24} color={theme.colors.foreground} />
-              </TouchableOpacity>
-            </View>
-
-            {cancelPreview && (
-              <View style={{ marginBottom: theme.spacing.md, gap: 4 }}>
-                {cancelPreview.isPaid ? (
-                  <>
-                    <Text style={styles.detailLine}>
-                      Cọc đã thanh toán: <Text style={styles.bold}>{formatVnd(cancelPreview.depositAmount)}</Text>
-                    </Text>
-                    <Text style={styles.detailLine}>
-                      Hoàn dự kiến ({cancelPreview.refundPercentage}%):{" "}
-                      <Text style={styles.bold}>{formatVnd(cancelPreview.refundAmount)}</Text>
-                    </Text>
-                    {cancelPreview.cancellationFee > 0 && (
-                      <Text style={styles.detailLine}>
-                        Phí hủy: <Text style={styles.bold}>{formatVnd(cancelPreview.cancellationFee)}</Text>
-                      </Text>
-                    )}
-                  </>
-                ) : (
+      <BookingSheet
+        visible={Boolean(cancelTarget)}
+        title="Hủy đặt phòng & Hoàn tiền"
+        onClose={resetCancelForm}
+      >
+        {cancelPreview && (
+          <View style={{ marginBottom: theme.spacing.md, gap: 4 }}>
+            {cancelPreview.isPaid ? (
+              <>
+                <Text style={styles.detailLine}>
+                  Cọc đã thanh toán: <Text style={styles.bold}>{formatVnd(cancelPreview.depositAmount)}</Text>
+                </Text>
+                <Text style={styles.detailLine}>
+                  Hoàn dự kiến ({cancelPreview.refundPercentage}%):{" "}
+                  <Text style={styles.bold}>{formatVnd(cancelPreview.refundAmount)}</Text>
+                </Text>
+                {cancelPreview.cancellationFee > 0 && (
                   <Text style={styles.detailLine}>
-                    Đơn chưa thanh toán (hủy không mất phí).
+                    Phí hủy: <Text style={styles.bold}>{formatVnd(cancelPreview.cancellationFee)}</Text>
                   </Text>
                 )}
-              </View>
-            )}
-
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Lý do hủy phòng"
-              placeholderTextColor={theme.colors.mutedForeground}
-              value={cancelReason}
-              onChangeText={setCancelReason}
-            />
-            {cancelPreview?.requiresBankInfo && (
-              <>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Tên ngân hàng nhận hoàn tiền"
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  value={bankName}
-                  onChangeText={setBankName}
-                />
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Số tài khoản nhận tiền"
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  value={accountNumber}
-                  onChangeText={setAccountNumber}
-                  keyboardType="number-pad"
-                />
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Tên chủ tài khoản (VIẾT HOA)"
-                  placeholderTextColor={theme.colors.mutedForeground}
-                  value={accountHolder}
-                  onChangeText={setAccountHolder}
-                />
               </>
+            ) : (
+              <Text style={styles.detailLine}>
+                Đơn chưa thanh toán (hủy không mất phí).
+              </Text>
             )}
-
-            <TouchableOpacity
-              style={styles.confirmCancelBtn}
-              disabled={isProcessing}
-              onPress={handleConfirmCancel}
-            >
-              {isProcessing ? (
-                <ActivityIndicator color={theme.colors.surface} />
-              ) : (
-                <Text style={styles.confirmCancelText}>Xác nhận hủy phòng</Text>
-              )}
-            </TouchableOpacity>
           </View>
-        </View>
-      </Modal>
+        )}
+
+        <TextInput
+          style={styles.modalInput}
+          placeholder="Lý do hủy phòng"
+          placeholderTextColor={theme.colors.mutedForeground}
+          value={cancelReason}
+          onChangeText={setCancelReason}
+        />
+        {cancelPreview?.requiresBankInfo && (
+          <RefundAccountFields value={refundAccount} onChange={setRefundAccount} />
+        )}
+
+        <TouchableOpacity
+          style={styles.confirmCancelBtn}
+          disabled={isProcessing}
+          onPress={handleConfirmCancel}
+        >
+          {isProcessing ? (
+            <ActivityIndicator color={theme.colors.surface} />
+          ) : (
+            <Text style={styles.confirmCancelText}>Xác nhận hủy phòng</Text>
+          )}
+        </TouchableOpacity>
+      </BookingSheet>
 
       <Modal
         visible={Boolean(reviewTarget)}
