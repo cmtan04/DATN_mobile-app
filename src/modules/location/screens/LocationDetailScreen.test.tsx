@@ -1,6 +1,6 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import React from "react";
-import { ScrollView } from "react-native";
+import { Alert, ScrollView } from "react-native";
 import { fireEvent, render as renderUi, screen } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LocationDetailScreen } from "./LocationDetailScreen";
@@ -238,5 +238,61 @@ describe("LocationDetailScreen", () => {
     expect(screen.getByText("Địa điểm hiện không khả dụng")).toBeTruthy();
     fireEvent.press(screen.getByText("Quay lại"));
     expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  const nightlyOnly = {
+    id: 12,
+    name: "Resort",
+    price: 1200000,
+    hourlyPrice: null,
+    nightlyPrice: 1200000,
+    minHours: 1,
+    isActive: true,
+    isLocked: false,
+    owner: { id: 5, fullName: "Chủ" },
+    address: null,
+    type: null,
+    media: [],
+    services: [],
+  };
+  const renderNightlyOnly = () => {
+    (useLocationDetailQuery as jest.Mock<any>).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: nightlyOnly,
+    });
+    render(
+      <LocationDetailScreen
+        navigation={mockNavigation}
+        route={{
+          key: "LocationDetail",
+          name: "LocationDetail",
+          params: { locationId: 12 },
+        }}
+      />
+    );
+  };
+
+  it("hides the minimum hours when the place has no hourly rental", () => {
+    renderNightlyOnly();
+    expect(screen.getByText("Giá theo đêm")).toBeTruthy();
+    expect(screen.queryByText("Thời gian thuê tối thiểu")).toBeNull();
+  });
+
+  it("asks guests to sign in before opening the booking screen", () => {
+    (useAuthStore as unknown as jest.Mock<any>).mockReturnValue({
+      user: null,
+      isAuthenticated: false,
+    });
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    renderNightlyOnly();
+    fireEvent.press(screen.getByTestId("detail-book-now-btn"));
+
+    expect(mockNavigation.navigate).not.toHaveBeenCalled();
+    const buttons = alertSpy.mock.calls[0][2];
+    buttons?.find((b) => b.text === "Đăng nhập")?.onPress?.();
+    expect(mockNavigation.navigate).toHaveBeenCalledWith("Auth", {
+      screen: "SignIn",
+    });
   });
 });
