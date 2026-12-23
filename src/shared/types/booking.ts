@@ -9,6 +9,7 @@ export const BookingStatus = {
   CANCELLED: 3,
   COMPLETED: 4,
   CHECKED_IN: 5,
+  NO_SHOW: 6,
 } as const;
 
 export type BookingStatusType = (typeof BookingStatus)[keyof typeof BookingStatus];
@@ -20,7 +21,8 @@ export type BookingStatusString =
   | "CHECKED_IN"
   | "CANCELLED"
   | "EXPIRED"
-  | "COMPLETED";
+  | "COMPLETED"
+  | "NO_SHOW";
 
 export interface BookingTicketResponse {
   bookingId: number;
@@ -48,6 +50,9 @@ export interface BookingTicketResponse {
     phoneNumber: string | null;
     email: string;
   };
+  owner?: { fullName: string | null; phoneNumber: string | null } | null;
+  /** When the server starts returning the host's phone number. */
+  contactOpensAt?: string | null;
 }
 
 export type BookingType = "HOURLY" | "NIGHTLY";
@@ -126,6 +131,18 @@ export interface LocationSummary {
   thumbnailUrl: string;
 }
 
+export type RefundStatus =
+  | "PENDING"
+  | "PROCESSING"
+  | "MANUAL"
+  | "FAILED"
+  | "NEEDS_BANK_INFO"
+  | "COMPLETED"
+  | "REJECTED"
+  | "CANCELLED";
+
+export type NoShowState = "WAITING_GUEST" | "DISPUTED" | "CLOSED";
+
 export interface UserBookingItem {
   id: number;
   bookingCode: string;
@@ -144,9 +161,23 @@ export interface UserBookingItem {
   paymentStatus?: number | null;
   depositAmount?: number | null;
   paidAt?: string | null;
-  refundStatus?: string | null;
+  refundStatus?: RefundStatus | (string & {}) | null;
   refundAmount?: number | null;
+  refundRejectReason?: string | null;
+  refundBankUpdateReason?: string | null;
+  supportZalo?: string | null;
+  cancelledByAdmin?: boolean;
+  cancelReason?: string | null;
+  noShowState?: NoShowState | null;
+  guestDeadline?: string | null;
+  canClaimArrival?: boolean;
   location: LocationSummary;
+}
+
+export interface ArrivalClaimResponse {
+  bookingCode: string;
+  status: BookingStatusType;
+  noShowState: NoShowState;
 }
 
 export interface BookingSummaryDto {
@@ -155,6 +186,7 @@ export interface BookingSummaryDto {
   confirmedCount: number;
   completedCount: number;
   cancelledCount: number;
+  noShowCount?: number;
 }
 
 export interface BookingMetaDto {

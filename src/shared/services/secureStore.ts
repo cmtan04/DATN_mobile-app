@@ -3,6 +3,26 @@ import * as SecureStore from "expo-secure-store";
 const ACCESS_TOKEN_KEY = "accessToken";
 const REFRESH_TOKEN_KEY = "refreshToken";
 const PUSH_TOKEN_KEY = "fcmPushToken";
+/** Every prefix ticketCache has ever written; each keeps its codes under `<prefix>index`. */
+const TICKET_CACHE_PREFIXES = ["ticket_cache_", "ticket_cache_v2_"];
+
+const listTicketCacheKeys = async (prefix: string): Promise<string[]> => {
+  const indexKey = `${prefix}index`;
+  try {
+    const codes: unknown = JSON.parse(
+      (await SecureStore.getItemAsync(indexKey)) ?? "[]"
+    );
+    if (!Array.isArray(codes)) return [indexKey];
+    return [
+      indexKey,
+      ...codes
+        .filter((c): c is string => typeof c === "string" && c.length > 0)
+        .map((code) => `${prefix}${code}`),
+    ];
+  } catch {
+    return [indexKey];
+  }
+};
 
 export const secureStorage = {
   async getAccessToken(): Promise<string | null> {
@@ -36,28 +56,15 @@ export const secureStorage = {
   },
 
   async clearAllSessionData(): Promise<void> {
-    const TICKET_CACHE_PREFIX = "ticket_cache_";
-    const TICKET_INDEX_KEY = "ticket_cache_index";
-
-    let cachedCodes: string[] = [];
-    try {
-      const rawIndex = await SecureStore.getItemAsync(TICKET_INDEX_KEY);
-      if (rawIndex) {
-        const parsed = JSON.parse(rawIndex);
-        if (Array.isArray(parsed)) {
-          cachedCodes = parsed.filter((c): c is string => typeof c === "string" && c.length > 0);
-        }
-      }
-    } catch {
-      cachedCodes = [];
-    }
+    const ticketKeys = (
+      await Promise.all(TICKET_CACHE_PREFIXES.map(listTicketCacheKeys))
+    ).flat();
 
     const keysToDelete = [
       ACCESS_TOKEN_KEY,
       REFRESH_TOKEN_KEY,
       PUSH_TOKEN_KEY,
-      TICKET_INDEX_KEY,
-      ...cachedCodes.map((code) => `${TICKET_CACHE_PREFIX}${code}`),
+      ...ticketKeys,
     ];
 
     await Promise.allSettled(
