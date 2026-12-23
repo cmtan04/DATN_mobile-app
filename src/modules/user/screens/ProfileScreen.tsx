@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,7 @@ import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
 import { USER_ROLE } from "@/shared/types";
 import { useAuthStore } from "@/shared/stores/authStore";
+import { Alert } from "@/shared/components/AppDialog";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 

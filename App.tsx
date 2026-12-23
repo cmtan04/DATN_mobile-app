@@ -5,6 +5,7 @@ import { AppProviders } from "./src/app/providers/AppProviders";
 import { RootNavigator } from "./src/app/navigation/RootNavigator";
 import { useAuthStore } from "./src/shared/stores/authStore";
 import { MockModeBadge } from "./src/shared/components/MockModeBadge";
+import { AppDialogHost } from "./src/shared/components/AppDialog";
 
 function AppContent() {
   const { initializeAuth } = useAuthStore();
@@ -21,6 +22,7 @@ function AppContent() {
       <KeyboardAvoidingView style={styles.root} behavior="padding">
         <RootNavigator />
       </KeyboardAvoidingView>
+      <AppDialogHost />
     </>
   );
 }

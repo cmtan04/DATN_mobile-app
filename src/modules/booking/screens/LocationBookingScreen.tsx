@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -34,6 +33,7 @@ import {
   formatVnd,
   toApiDateString,
 } from "../utils/bookingUtils";
+import { Alert } from "@/shared/components/AppDialog";
 
 const formatClock = (iso?: string) => {
   const time = new Date(iso ?? "");

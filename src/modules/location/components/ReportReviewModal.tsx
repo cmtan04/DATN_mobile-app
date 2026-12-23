@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Alert,
   Modal,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import {
 } from "react-native";
 import { axiosClient } from "@/shared/api/axiosClient";
 import { theme } from "@/app/theme";
+import { Alert } from "@/shared/components/AppDialog";
 
 const REASONS = [
   { key: "SPAM", label: "Spam / quảng cáo" },

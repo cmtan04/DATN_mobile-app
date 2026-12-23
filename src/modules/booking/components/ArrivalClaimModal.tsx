@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Text,
   TextInput,
   TouchableOpacity,
@@ -10,6 +9,7 @@ import { theme } from "@/app/theme";
 import { useClaimArrival } from "../hooks/useBookingQueries";
 import { describeFormError } from "../utils/refundUtils";
 import { BookingSheet, sheetStyles } from "./BookingSheet";
+import { Alert } from "@/shared/components/AppDialog";
 
 interface ArrivalClaimModalProps {
   bookingCode: string;

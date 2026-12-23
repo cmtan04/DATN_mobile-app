@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { ActivityIndicator, Alert, Text, TouchableOpacity } from "react-native";
+import { ActivityIndicator, Text, TouchableOpacity } from "react-native";
 import { theme } from "@/app/theme";
 import { useUpdateRefundAccount } from "@/modules/payment/hooks/usePaymentQueries";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../utils/refundUtils";
 import { BookingSheet, sheetStyles } from "./BookingSheet";
 import { RefundAccountFields } from "./RefundAccountFields";
+import { Alert } from "@/shared/components/AppDialog";
 
 interface RefundAccountModalProps {
   bookingCode: string;

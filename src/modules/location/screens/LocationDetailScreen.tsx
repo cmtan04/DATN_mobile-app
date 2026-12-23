@@ -5,7 +5,6 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Image,
   Share,
   StyleSheet,
@@ -34,6 +33,7 @@ import {
 import { LocationCard } from "../components/LocationCard";
 import { LocationQuestionsSection } from "../components/LocationQuestionsSection";
 import { LocationReviewsSection } from "../components/LocationReviewsSection";
+import { Alert } from "@/shared/components/AppDialog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "LocationDetail">;
 

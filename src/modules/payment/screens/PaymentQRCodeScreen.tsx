@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +22,7 @@ import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { usePaymentStream } from "../hooks/usePaymentStream";
 import { paymentService } from "../services/paymentService";
 import { isMockModeEnabled } from "@/shared/services/mock";
+import { Alert } from "@/shared/components/AppDialog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "PaymentQRCode">;
 

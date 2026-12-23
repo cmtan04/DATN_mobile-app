@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   Modal,
@@ -56,6 +55,7 @@ import { extractApiErrorMessage } from "@/shared/utils/apiError";
 import { resolveMediaUrl } from "@/shared/utils/media";
 import { formatVnDateTime, formatVnTimeRange } from "@/shared/utils/vnTime";
 import { useQueryClient } from "@tanstack/react-query";
+import { Alert } from "@/shared/components/AppDialog";
 
 type Props = NativeStackScreenProps<RootStackParamList, "MyBookings">;
 

@@ -1,4 +1,3 @@
-import { Alert } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
@@ -19,6 +18,7 @@ import {
   LocationListItem,
 } from "@/shared/types/location";
 import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import { Alert } from "@/shared/components/AppDialog";
 
 const toggleItemList = (
   items: LocationListItem[],
