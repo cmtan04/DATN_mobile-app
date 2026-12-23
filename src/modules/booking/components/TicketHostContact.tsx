@@ -46,7 +46,7 @@ export const TicketHostContact: React.FC<TicketHostContactProps> = ({
               ? "Đã hết thời gian liên hệ của đơn này."
               : contact.kind === "needsNetwork"
                 ? "Cần có mạng để xem số điện thoại chủ phòng."
-                : "Chủ phòng chưa cung cấp số điện thoại."}
+                : "Chủ phòng chưa cung cấp số điện thoại. Vui lòng liên hệ bộ phận hỗ trợ."}
         </Text>
       )}
     </View>

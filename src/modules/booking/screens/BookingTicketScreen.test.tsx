@@ -146,6 +146,21 @@ describe("BookingTicketScreen (UC-05.1)", () => {
     expect(second.queryByText("Liên hệ chủ phòng")).toBeNull();
   });
 
+  it("points to support when the host has no number", async () => {
+    getTicketMock.mockResolvedValueOnce({
+      ...mockTicket,
+      endDate: "2099-05-02",
+      owner: { fullName: "Trần Chủ Nhà", phoneNumber: null },
+      contactOpensAt: "2020-01-01T00:00:00.000Z",
+    });
+    const { findByText } = render(
+      <BookingTicketScreen route={route} navigation={navigation} />
+    );
+    expect(
+      await findByText(/chưa cung cấp số điện thoại.*liên hệ bộ phận hỗ trợ/)
+    ).toBeTruthy();
+  });
+
   it("shows hourly check-in and check-out in Vietnam time", async () => {
     getTicketMock.mockResolvedValueOnce({
       ...mockTicket,
