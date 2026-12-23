@@ -26,6 +26,12 @@
   - A place rented by the hour only keeps its hourly price in `price`: `nightlyPriceOf` stops the app from selling it per night. The availability card picks a day in hourly mode, and `LocationBookingScreen` shows hourly bookings in hours.
   - Verified: typecheck `0`, unit and offline E2E passed, live `uc05-live-fullstack` `2/2`.
   - Hours in `MyBookingsScreen` were added later by `007-customer-api-sync`.
+- [x] **Offline session** (`2026-12-23`, branch `fix/offline-session`)
+  - Any failure at launch, or while refreshing the token, signed the user out and deleted the saved QR tickets. Now only a `401`/`403` from the server does; the signed-in user is kept in SecureStore to open the app offline.
+  - The bookings screen said there were no bookings when it could not load them; it now offers a retry and the saved tickets. The token refresh has a 30s limit.
+  - Verified: typecheck `0`, unit and mocked E2E `265/265`, live `uc01` `1/1`, `uc02` `1/1`, `uc07` `6/6` (throwaway MySQL schemas), independent review: its one blocker fixed.
+  - Known: the first offline launch after updating shows the guest view once, because older versions did not save the user.
+  - Known: a token refresh still running during logout can write its tokens back.
 - [x] **Customer API sync, backend specs 011–015** (`2026-12-23`, branch `007-customer-api-sync`; Spec Kit [spec.md](file:///d:/DATN/CODE/mobile-app/specs/007-customer-api-sync/spec.md))
   - Refunds: pick a bank from the list when cancelling, follow the refund, send a new account when asked.
   - No-show: status, filter, deadline and "Tôi đã đến".
