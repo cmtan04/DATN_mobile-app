@@ -86,6 +86,11 @@ export const LocationCard: React.FC<LocationCardProps> = ({
 
         {/* Favorite Heart Button */}
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={
+            location.isFavourite ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"
+          }
+          hitSlop={6}
           testID="location-card-heart-btn"
           activeOpacity={0.8}
           onPress={() => {

@@ -166,17 +166,33 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.backdrop}>
-        <Pressable style={styles.dismissArea} onPress={onClose} />
+        <Pressable
+          style={styles.dismissArea}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Đóng bộ lọc"
+        />
 
         <View style={styles.sheetContainer}>
           <View style={styles.handleBar} />
 
           <View style={styles.header}>
-            <TouchableOpacity onPress={handleReset} style={styles.resetButton}>
+            <TouchableOpacity
+              onPress={handleReset}
+              style={styles.resetButton}
+              accessibilityRole="button"
+              hitSlop={10}
+            >
               <Text style={styles.resetText}>Thiết lập lại</Text>
             </TouchableOpacity>
             <Text style={styles.headerTitle}>Bộ Lọc Tìm Kiếm</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeButton}
+              accessibilityRole="button"
+              accessibilityLabel="Đóng"
+              hitSlop={7}
+            >
               <Ionicons name="close" size={22} color={theme.colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -244,6 +260,9 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
                 <Text style={styles.sectionTitle}>Số Khách Tối Thiểu</Text>
                 <View style={styles.stepperControls}>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Giảm số khách"
+                    hitSlop={5}
                     testID="guest-minus-btn"
                     onPress={() => setGuestCount((prev) => Math.max(0, prev - 1))}
                     style={styles.stepperBtn}
@@ -258,6 +277,9 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
                     {guestCount}
                   </Text>
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Tăng số khách"
+                    hitSlop={5}
                     testID="guest-plus-btn"
                     onPress={() => setGuestCount((prev) => prev + 1)}
                     style={styles.stepperBtn}
@@ -347,6 +369,8 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
                 const isSelected = selectedSortIndex === index;
                 return (
                   <TouchableOpacity
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected }}
                     key={opt.label}
                     onPress={() => setSelectedSortIndex(index)}
                     style={styles.radioRow}
@@ -487,6 +511,8 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   chip: {
+    minHeight: 40,
+    justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: theme.radius.full,
@@ -508,6 +534,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   radioRow: {
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 10,

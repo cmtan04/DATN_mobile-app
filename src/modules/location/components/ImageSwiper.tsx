@@ -120,6 +120,9 @@ export const ImageSwiper: React.FC<ImageSwiperProps> = ({
       {/* Floating Header Actions */}
       <View style={styles.floatingHeader}>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          hitSlop={4}
           activeOpacity={0.8}
           onPress={onBack}
           style={styles.iconButton}
@@ -134,6 +137,9 @@ export const ImageSwiper: React.FC<ImageSwiperProps> = ({
         <View style={styles.rightActions}>
           {onShare && (
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Chia sẻ"
+              hitSlop={4}
               activeOpacity={0.8}
               onPress={onShare}
               style={[styles.iconButton, styles.marginRight]}
@@ -147,6 +153,9 @@ export const ImageSwiper: React.FC<ImageSwiperProps> = ({
           )}
 
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={isFavourite ? "Bỏ khỏi yêu thích" : "Thêm vào yêu thích"}
+            hitSlop={4}
             activeOpacity={0.8}
             onPress={onToggleFavorite}
             style={styles.iconButton}
@@ -180,6 +189,9 @@ export const ImageSwiper: React.FC<ImageSwiperProps> = ({
           <View style={styles.videoModalHeader}>
             <Text style={styles.videoModalTitle}>Video giới thiệu</Text>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Đóng video"
+              hitSlop={8}
               testID="close-video-modal-btn"
               onPress={() => setActiveVideoUrl(null)}
               style={styles.videoModalCloseBtn}

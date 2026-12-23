@@ -373,6 +373,8 @@ export const LocationDetailScreen: React.FC<Props> = ({
               "Không gian homestay ấm cúng, thiết kế hòa quyện giữa thiên nhiên và nội thất hiện đại. Tọa lạc tại vị trí thuận lợi, dễ dàng di chuyển đến các điểm tham quan nổi tiếng."}
           </Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            hitSlop={12}
             onPress={() => setIsExpandedDescription(!isExpandedDescription)}
             style={styles.expandButton}
           >
@@ -506,7 +508,12 @@ export const LocationDetailScreen: React.FC<Props> = ({
             accessibilityState={{ disabled: isOwner }}
             style={[styles.bookButton, isOwner && styles.bookButtonDisabled]}
           >
-            <Text style={styles.bookButtonText}>
+            <Text
+              style={[
+                styles.bookButtonText,
+                isOwner && styles.bookButtonTextDisabled,
+              ]}
+            >
               {isHourlyOnly ? "Chọn giờ thuê" : "Đặt phòng ngay"}
             </Text>
           </TouchableOpacity>
@@ -774,6 +781,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   openMapButton: {
+    minHeight: 44,
+    justifyContent: "center",
     backgroundColor: theme.colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -826,7 +835,9 @@ const styles = StyleSheet.create({
   },
   bookButtonDisabled: {
     backgroundColor: theme.colors.muted,
-    opacity: 0.65,
+  },
+  bookButtonTextDisabled: {
+    color: theme.colors.mutedForeground,
   },
   bookButtonText: {
     color: "#ffffff",

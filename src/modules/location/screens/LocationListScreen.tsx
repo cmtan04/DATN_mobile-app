@@ -118,6 +118,9 @@ export const LocationListScreen: React.FC<Props> = ({
       {/* 1. Header Bar with Search & Filter */}
       <View style={styles.headerBar}>
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          hitSlop={4}
           activeOpacity={0.8}
           onPress={() => navigation.goBack()}
           style={styles.backButton}
@@ -146,7 +149,13 @@ export const LocationListScreen: React.FC<Props> = ({
             returnKeyType="search"
           />
           {keyword ? (
-            <TouchableOpacity onPress={handleClearSearch} style={styles.clearIcon}>
+            <TouchableOpacity
+              onPress={handleClearSearch}
+              style={styles.clearIcon}
+              accessibilityRole="button"
+              accessibilityLabel="Xóa từ khóa"
+              hitSlop={9}
+            >
               <Ionicons
                 name="close-circle"
                 size={18}
@@ -157,6 +166,9 @@ export const LocationListScreen: React.FC<Props> = ({
         </View>
 
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Bộ lọc"
+          hitSlop={4}
           testID="open-filter-modal-btn"
           activeOpacity={0.8}
           onPress={() => setFilterModalVisible(true)}
@@ -451,6 +463,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   activeChip: {
+    minHeight: 40,
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: theme.colors.primary,
