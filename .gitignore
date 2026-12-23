@@ -42,3 +42,6 @@ yarn-error.*
 
 .agents/
 .env
+
+# Firebase client config (this repository is public)
+google-services.json
