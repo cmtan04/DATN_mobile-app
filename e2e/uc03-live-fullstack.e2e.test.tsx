@@ -487,6 +487,14 @@ describeLive("mobile-app UC-03 Live Full-Stack HTTP + MySQL E2E", () => {
     expect(services.some((s) => s.id === poolId)).toBe(true);
 
     // 2. Comma-separated multi-service ALL filter
+    // What the home screen asks for
+    const suggestions = await locationCatalog.getLocations({
+      limit: 6,
+      sortBy: "averageRating",
+      sortOrder: "DESC",
+    });
+    expect(suggestions.data.length).toBeGreaterThan(0);
+
     const filteredList = await locationCatalog.getLocations({
       page: 1,
       limit: 10,

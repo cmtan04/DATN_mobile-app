@@ -102,7 +102,8 @@ export const locationCatalog = {
     params?: LocationFilterParams | GetLocationsQuery
   ): Promise<GetLocationsResponse> => {
     const response = await axiosClient.get<GetLocationsResponse>("/locations", {
-      params: toLocationQueryParams(params),
+      // The server rejects the list without page and limit
+      params: { page: 1, limit: 10, ...toLocationQueryParams(params) },
     });
     return response.data;
   },
