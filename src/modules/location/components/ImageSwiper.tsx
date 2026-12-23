@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   },
   floatingHeader: {
     position: "absolute",
-    top: 48,
+    top: theme.spacing.md,
     left: theme.spacing.lg,
     right: theme.spacing.lg,
     flexDirection: "row",
