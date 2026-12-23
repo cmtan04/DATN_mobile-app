@@ -379,8 +379,13 @@ export const LocationDetailScreen: React.FC<Props> = ({
             style={styles.expandButton}
           >
             <Text style={styles.expandText}>
-              {isExpandedDescription ? "Thu gọn ▲" : "Xem thêm ▼"}
+              {isExpandedDescription ? "Thu gọn" : "Xem thêm"}
             </Text>
+            <Ionicons
+              name={isExpandedDescription ? "chevron-up" : "chevron-down"}
+              size={14}
+              color={theme.colors.primary}
+            />
           </TouchableOpacity>
         </View>
 
@@ -406,12 +411,6 @@ export const LocationDetailScreen: React.FC<Props> = ({
                 <Text style={styles.mapPreviewAddress} numberOfLines={2}>
                   {location.address.fullAddress}
                 </Text>
-                {location.address.lat && location.address.lng ? (
-                  <Text style={styles.mapPreviewCoords}>
-                    Tọa độ: {Number(location.address.lat).toFixed(4)},{" "}
-                    {Number(location.address.lng).toFixed(4)}
-                  </Text>
-                ) : null}
               </View>
               <TouchableOpacity
                 activeOpacity={0.85}
@@ -725,6 +724,10 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   expandButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 4,
     marginTop: 8,
   },
   expandText: {
@@ -774,11 +777,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: theme.colors.foreground,
     lineHeight: 18,
-  },
-  mapPreviewCoords: {
-    fontSize: 11,
-    color: theme.colors.mutedForeground,
-    marginTop: 2,
   },
   openMapButton: {
     minHeight: 44,
