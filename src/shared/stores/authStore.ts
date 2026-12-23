@@ -53,11 +53,13 @@ export const useAuthStore = create<AuthState>((set) => {
 
     logout: async () => {
       const refreshToken = await secureStorage.getRefreshToken();
+      // Without it the server keeps sending this account's notifications here.
+      const deviceToken = await secureStorage.getPushToken();
       try {
-        await axiosClient.post(
-          "/auth/logout",
-          refreshToken ? { refreshToken } : {}
-        );
+        await axiosClient.post("/auth/logout", {
+          ...(refreshToken && { refreshToken }),
+          ...(deviceToken && { deviceToken }),
+        });
       } catch {
         // Ignore logout network/401 errors; local cleanup must always succeed
       } finally {
