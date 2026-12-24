@@ -1,4 +1,5 @@
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
+import axios from "axios";
 import { axiosClient } from "../api/axiosClient";
 import { uploadImageToCloudinary, MAX_UPLOAD_IMAGE_BYTES } from "./mediaUpload";
 
@@ -50,11 +51,13 @@ describe("mediaUpload.uploadImageToCloudinary", () => {
       },
     } as never);
 
-    const fetchMock = jest.fn(async () => ({
-      ok: true,
-      json: async () => ({ secure_url: "https://res.cloudinary.com/demo/avatar.webp" }),
-    })) as unknown as typeof global.fetch;
-    global.fetch = fetchMock;
+    // Expo replaces the global fetch with expo/fetch, which refuses { uri, type, name } parts.
+    global.fetch = jest.fn(async () => {
+      throw new Error("Unsupported FormDataPart implementation");
+    }) as unknown as typeof global.fetch;
+    const uploadSpy = jest.spyOn(axios, "post").mockResolvedValueOnce({
+      data: { secure_url: "https://res.cloudinary.com/demo/avatar.webp" },
+    } as never);
 
     const url = await uploadImageToCloudinary({
       uri: "file:///avatar.webp",
@@ -66,10 +69,25 @@ describe("mediaUpload.uploadImageToCloudinary", () => {
       resourceType: "image",
       purpose: "general",
     });
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(uploadSpy).toHaveBeenCalledWith(
       "https://api.cloudinary.com/v1_1/demo/image/upload",
-      expect.objectContaining({ method: "POST" })
+      expect.any(FormData),
+      expect.anything()
     );
     expect(url).toBe("https://res.cloudinary.com/demo/avatar.webp");
+  });
+
+  it("shows the reason Cloudinary gives when it refuses the image", async () => {
+    jest.spyOn(axiosClient, "post").mockResolvedValueOnce({
+      data: { uploadUrl: "https://api.cloudinary.com/v1_1/demo/image/upload" },
+    } as never);
+    jest.spyOn(axios, "post").mockResolvedValueOnce({
+      status: 401,
+      data: { error: { message: "Invalid Signature" } },
+    } as never);
+
+    await expect(
+      uploadImageToCloudinary({ uri: "file:///avatar.png", mimeType: "image/png" })
+    ).rejects.toThrow("Invalid Signature");
   });
 });
