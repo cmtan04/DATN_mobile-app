@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  KeyboardAvoidingView,
   ActivityIndicator,
   FlatList,
   Image,
-  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -15,7 +13,6 @@ import {
   View,
 } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { RootStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
@@ -734,64 +731,48 @@ export const MyBookingsScreen: React.FC<Props> = ({ navigation, route }) => {
         </TouchableOpacity>
       </BookingSheet>
 
-      <Modal
+      <BookingSheet
         visible={Boolean(reviewTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setReviewTarget(null)}
+        title="Đánh giá địa điểm"
+        onClose={() => setReviewTarget(null)}
       >
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding">
-          <SafeAreaView style={styles.modalSheet} edges={["bottom"]}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Đánh giá địa điểm</Text>
-              <TouchableOpacity
-                onPress={() => setReviewTarget(null)}
-                accessibilityRole="button"
-                accessibilityLabel="Đóng"
-                hitSlop={11}
-              >
-                <Ionicons name="close" size={22} color={theme.colors.foreground} />
-              </TouchableOpacity>
-            </View>
-            <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <TouchableOpacity
-                  key={star}
-                  onPress={() => setReviewRating(star)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${star} sao`}
-                  accessibilityState={{ selected: star === reviewRating }}
-                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                >
-                  <Ionicons
-                    name={star <= reviewRating ? "star" : "star-outline"}
-                    size={28}
-                    color={theme.colors.accent}
-                  />
-                </TouchableOpacity>
-              ))}
-            </View>
-            <TextInput
-              style={[styles.modalInput, { minHeight: 84, textAlignVertical: "top" }]}
-              multiline
-              maxLength={2000}
-              placeholder="Chia sẻ trải nghiệm của bạn..."
-              placeholderTextColor={theme.colors.mutedForeground}
-              value={reviewComment}
-              onChangeText={setReviewComment}
-            />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {[1, 2, 3, 4, 5].map((star) => (
             <TouchableOpacity
-              style={styles.primaryAction}
-              disabled={isSubmittingReview}
-              onPress={() => void handleSubmitReview()}
+              key={star}
+              onPress={() => setReviewRating(star)}
+              accessibilityRole="button"
+              accessibilityLabel={`${star} sao`}
+              accessibilityState={{ selected: star === reviewRating }}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
             >
-              <Text style={styles.primaryActionText}>
-                {isSubmittingReview ? "Đang gửi..." : "Gửi đánh giá"}
-              </Text>
+              <Ionicons
+                name={star <= reviewRating ? "star" : "star-outline"}
+                size={28}
+                color={theme.colors.accent}
+              />
             </TouchableOpacity>
-          </SafeAreaView>
-        </KeyboardAvoidingView>
-      </Modal>
+          ))}
+        </View>
+        <TextInput
+          style={[styles.modalInput, { minHeight: 84, textAlignVertical: "top" }]}
+          multiline
+          maxLength={2000}
+          placeholder="Chia sẻ trải nghiệm của bạn..."
+          placeholderTextColor={theme.colors.mutedForeground}
+          value={reviewComment}
+          onChangeText={setReviewComment}
+        />
+        <TouchableOpacity
+          style={styles.primaryAction}
+          disabled={isSubmittingReview}
+          onPress={() => void handleSubmitReview()}
+        >
+          <Text style={styles.primaryActionText}>
+            {isSubmittingReview ? "Đang gửi..." : "Gửi đánh giá"}
+          </Text>
+        </TouchableOpacity>
+      </BookingSheet>
     </View>
   );
 };
@@ -932,6 +913,7 @@ const styles = StyleSheet.create({
   },
   primaryAction: {
     minHeight: 44,
+    alignItems: "center",
     justifyContent: "center",
     backgroundColor: theme.colors.primary,
     paddingHorizontal: theme.spacing.lg,
@@ -970,28 +952,6 @@ const styles = StyleSheet.create({
     ...theme.typography.body,
     color: theme.colors.danger,
     fontWeight: "600",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
-  modalSheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius.xl,
-    borderTopRightRadius: theme.radius.xl,
-    padding: theme.spacing.xl,
-    gap: theme.spacing.md,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: theme.spacing.xs,
-  },
-  modalTitle: {
-    ...theme.typography.h3,
-    color: theme.colors.foreground,
   },
   detailLine: {
     ...theme.typography.body,

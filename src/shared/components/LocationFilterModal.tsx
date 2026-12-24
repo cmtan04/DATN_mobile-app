@@ -1,16 +1,14 @@
 import React, { useEffect, useState } from "react";
 import {
-  Modal,
   View,
   Text,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Pressable,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
+import { SheetModal } from "./SheetModal";
 import {
   LocationFilterParams,
   LocationSortBy,
@@ -159,21 +157,9 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <Pressable
-          style={styles.dismissArea}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Đóng bộ lọc"
-        />
-
-        <View style={styles.sheetContainer}>
+    <SheetModal visible={visible} onClose={onClose} style={styles.sheet}>
+      {(close) => (
+        <>
           <View style={styles.handleBar} />
 
           <View style={styles.header}>
@@ -187,7 +173,7 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
             </TouchableOpacity>
             <Text style={styles.headerTitle}>Bộ Lọc Tìm Kiếm</Text>
             <TouchableOpacity
-              onPress={onClose}
+              onPress={close}
               style={styles.closeButton}
               accessibilityRole="button"
               accessibilityLabel="Đóng"
@@ -398,7 +384,7 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
             </View>
           </ScrollView>
 
-          <SafeAreaView style={styles.footer} edges={["bottom"]}>
+          <View style={styles.footer}>
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={handleApply}
@@ -406,30 +392,15 @@ export const LocationFilterModal: React.FC<LocationFilterModalProps> = ({
             >
               <Text style={styles.applyText}>Áp Dụng Bộ Lọc</Text>
             </TouchableOpacity>
-          </SafeAreaView>
-        </View>
-      </View>
-    </Modal>
+          </View>
+        </>
+      )}
+    </SheetModal>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(15, 25, 35, 0.45)",
-    justifyContent: "flex-end",
-  },
-  dismissArea: {
-    flex: 1,
-  },
-  sheetContainer: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius.xl,
-    borderTopRightRadius: theme.radius.xl,
-    maxHeight: "88%",
-    paddingTop: theme.spacing.sm,
-    ...theme.shadows.modal,
-  },
+  sheet: { paddingTop: theme.spacing.sm },
   handleBar: {
     width: 40,
     height: 4,

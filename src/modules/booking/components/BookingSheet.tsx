@@ -1,16 +1,14 @@
 import React from "react";
 import {
-  KeyboardAvoidingView,
-  Modal,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
+import { SheetModal } from "@/shared/components/SheetModal";
 
 interface BookingSheetProps {
   visible: boolean;
@@ -29,25 +27,21 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
   onDismiss,
   children,
 }) => (
-  <Modal
+  <SheetModal
     visible={visible}
-    transparent
-    animationType="slide"
-    onRequestClose={onClose}
+    onClose={onClose}
     onDismiss={onDismiss}
+    style={styles.sheet}
   >
-    <KeyboardAvoidingView
-      style={styles.overlay}
-      behavior="padding"
-    >
-      <SafeAreaView style={styles.sheet} edges={["bottom"]}>
+    {(close) => (
+      <>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header">
             {title}
           </Text>
           <TouchableOpacity
             style={styles.close}
-            onPress={onClose}
+            onPress={close}
             accessibilityRole="button"
             accessibilityLabel="Đóng"
           >
@@ -60,9 +54,9 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
         >
           {children}
         </ScrollView>
-      </SafeAreaView>
-    </KeyboardAvoidingView>
-  </Modal>
+      </>
+    )}
+  </SheetModal>
 );
 
 /** Shared by the forms shown inside a BookingSheet. */
@@ -96,18 +90,7 @@ export const sheetStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.45)",
-  },
-  sheet: {
-    maxHeight: "90%",
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius.xl,
-    borderTopRightRadius: theme.radius.xl,
-    padding: theme.spacing.xl,
-  },
+  sheet: { padding: theme.spacing.xl },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
