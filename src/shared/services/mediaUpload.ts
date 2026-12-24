@@ -1,3 +1,4 @@
+import axios from "axios";
 import { axiosClient } from "../api/axiosClient";
 import {
   IMAGE_ALLOWED_MIME_TYPES,
@@ -112,18 +113,15 @@ export const uploadImageToCloudinary = async (
   formData.append("signature", sig.signature);
   formData.append("folder", sig.folder);
 
-  const res = await fetch(sig.uploadUrl, {
-    method: "POST",
-    body: formData,
-  });
-  const uploadResult = (await res.json()) as {
+  // Not fetch: Expo's global fetch refuses { uri } file parts. Not axiosClient: it would send our token.
+  const { data: uploadResult } = await axios.post<{
     secure_url?: string;
     error?: { message?: string };
-  };
+  }>(sig.uploadUrl, formData, { validateStatus: () => true });
 
-  if (!res.ok || !uploadResult.secure_url) {
+  if (!uploadResult?.secure_url) {
     throw new Error(
-      uploadResult.error?.message || "Tải ảnh lên máy chủ lưu trữ thất bại."
+      uploadResult?.error?.message || "Tải ảnh lên máy chủ lưu trữ thất bại."
     );
   }
 

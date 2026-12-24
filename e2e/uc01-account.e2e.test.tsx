@@ -13,6 +13,7 @@ import {
 } from "../src/test/setup";
 import { RootStackParamList } from "@/app/navigation/types";
 import { AuthNavigator } from "@/app/navigation/AuthNavigator";
+import axios from "axios";
 import { axiosClient } from "@/shared/api/axiosClient";
 import {
   useAuthStore,
@@ -321,10 +322,9 @@ describe("UC-01 Mobile E2E Navigation Journeys", () => {
       canceled: false,
       assets: [{ uri: "file:///ava.png", mimeType: "image/png", fileSize: 1024 }],
     } as never);
-    global.fetch = jest.fn(async () => ({
-      ok: true,
-      json: async () => ({ secure_url: "https://cdn.example.com/ava.png" }),
-    })) as unknown as typeof global.fetch;
+    jest.spyOn(axios, "post").mockResolvedValueOnce({
+      data: { secure_url: "https://cdn.example.com/ava.png" },
+    } as never);
 
     const postSpy = jest
       .spyOn(axiosClient, "post")
