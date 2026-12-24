@@ -59,6 +59,8 @@ export const useLoginMutation = () => {
       await setAuth(user, data.accessToken, data.refreshToken || "");
       return { ...data, user };
     },
+    // Its variables hold the password.
+    gcTime: 0,
   });
 };
 

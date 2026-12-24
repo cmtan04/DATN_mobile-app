@@ -124,6 +124,8 @@ async function start() {
 
   const owner = await seedUser("owner", 1, "0901234567");
   const customer = await seedUser("customer", 2, "0912345678");
+  const admin = await seedUser("admin", 0, "0923456789");
+  const locked = await seedUser("locked", 2, "0934567890");
   const [lt] = await connection.execute(
     "INSERT INTO tb_location_type (name, typeUnit, code) VALUES ('Villa', 'phòng', 'VILLA')",
   );
@@ -215,7 +217,7 @@ async function start() {
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
   await app.listen(Number(url.port), "127.0.0.1");
 
-  tell({ type: "ready", owner, customer, password, codes, locationId: loc.insertId });
+  tell({ type: "ready", owner, customer, admin, locked, password, codes, locationId: loc.insertId });
 }
 
 process.on("message", (msg) => {

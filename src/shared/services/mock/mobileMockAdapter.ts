@@ -1,5 +1,5 @@
 import { AxiosAdapter, AxiosError, AxiosResponse, InternalAxiosRequestConfig } from "axios";
-import { BookingStatus, BookingTicketResponse, UserBookingItem } from "@/shared/types";
+import { BookingStatus, BookingTicketResponse, UnlockRequest, UserBookingItem } from "@/shared/types";
 import {
   MOCK_BANKS,
   MOCK_MOBILE_BOOKINGS,
@@ -18,6 +18,9 @@ let bookings = [...MOCK_MOBILE_BOOKINGS];
 let reviews = [...MOCK_MOBILE_REVIEWS];
 let questions = [...MOCK_MOBILE_QUESTIONS];
 let notifications = [...MOCK_MOBILE_NOTIFICATIONS];
+/** Signing in with this email shows the locked state. */
+const LOCKED_EMAIL = "locked@stayhub.vn";
+let unlockRequest: UnlockRequest | null = null;
 const reports: Array<{ id: number; reviewId: number; reason: string; note?: string }> = [];
 
 export const resetMobileMockData = () => {
@@ -26,6 +29,7 @@ export const resetMobileMockData = () => {
   reviews = [...MOCK_MOBILE_REVIEWS];
   questions = [...MOCK_MOBILE_QUESTIONS];
   notifications = [...MOCK_MOBILE_NOTIFICATIONS];
+  unlockRequest = null;
   reports.length = 0;
 };
 
@@ -59,9 +63,14 @@ const ok = <T>(
   config,
 });
 
-const fail = (config: InternalAxiosRequestConfig, status: number, message: string) =>
+const fail = (
+  config: InternalAxiosRequestConfig,
+  status: number,
+  message: string,
+  extra: object = {}
+) =>
   new AxiosError(message, "ERR_BAD_REQUEST", config, undefined, {
-    data: { message, statusCode: status },
+    data: { message, statusCode: status, ...extra },
     status,
     statusText: message,
     headers: {},
@@ -91,11 +100,38 @@ export const mobileMockAdapter: AxiosAdapter = async (config) => {
     if (email.includes("admin")) {
       throw fail(config, 403, "Tài khoản Admin không được dùng Mobile App.");
     }
+    if (email === LOCKED_EMAIL) {
+      throw fail(config, 401, "Tài khoản đã bị khóa", {
+        code: "AUTH_ACCOUNT_BLOCKED",
+        lock: {
+          reason: "Tài khoản mẫu để xem màn bị khóa",
+          lockedAt: "2026-12-23T03:00:00.000Z",
+          unlockRequest,
+        },
+      });
+    }
     return ok(config, {
       accessToken: "mock-mobile-access-token",
       refreshToken: "mock-mobile-refresh-token",
       user: MOCK_MOBILE_USER,
     });
+  }
+  if (method === "post" && path === "/auth/unlock-requests") {
+    if (String(body.email).toLowerCase() !== LOCKED_EMAIL) {
+      throw fail(config, 409, "Tài khoản này không bị khóa");
+    }
+    if (unlockRequest) {
+      throw fail(config, 409, "Bạn đã gửi yêu cầu mở khóa. Vui lòng đợi Quản trị viên xử lý.");
+    }
+    unlockRequest = {
+      id: 1,
+      message: String(body.message),
+      status: "PENDING",
+      rejectReason: null,
+      createdAt: new Date().toISOString(),
+      decidedAt: null,
+    };
+    return ok(config, unlockRequest, 201);
   }
   if (method === "post" && (path === "/auth/sign-up" || path === "/auth/owner-register")) {
     return ok(config, { message: `OTP demo: ${MOCK_OTP}` }, 201);

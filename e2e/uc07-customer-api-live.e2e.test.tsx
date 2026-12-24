@@ -11,6 +11,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axiosClient } from "@/shared/api/axiosClient";
 import { locationCatalog } from "@/shared/api/locationCatalog";
+import { AuthNavigator } from "@/app/navigation/AuthNavigator";
 import { authService } from "@/modules/auth/services/authService";
 import { bookingService } from "@/modules/booking/services/bookingService";
 import { BookingTicketScreen } from "@/modules/booking/screens/BookingTicketScreen";
@@ -152,6 +153,8 @@ interface ReadyMsg {
   type: "ready";
   owner: { id: number; email: string };
   customer: { id: number; email: string };
+  admin: { id: number; email: string };
+  locked: { id: number; email: string };
   password: string;
   codes: Record<"soon" | "later" | "stuck" | "rejected" | "noShow" | "hourly", string>;
   locationId: number;
@@ -429,5 +432,56 @@ describeLive("Customer API sync against a real backend", () => {
     } finally {
       global.XMLHttpRequest = realXhr;
     }
+  }, 40_000);
+
+  it("lets a locked customer ask at sign-in, be refused, ask again and get in", async () => {
+    const { admin, locked, password } = fixture;
+    await act(() => useAuthStore.getState().logout());
+    const office = axios.create({ baseURL: LIVE_URL, adapter: nodeHttpAdapter });
+    const login = await office.post("/auth/sign-in", { email: admin.email, password, audience: "cms" });
+    office.defaults.headers.common.Authorization = `Bearer ${login.data.accessToken}`;
+    const setStatus = (body: object) => office.patch(`/admin/users/${locked.id}/status`, body);
+    const waiting = async () =>
+      (await office.get("/admin/account-unlock-requests", { params: { status: "PENDING" } })).data.data;
+    await setStatus({ status: 2, reason: "Đăng nội dung sai" });
+
+    show(
+      <NavigationContainer>
+        <AuthNavigator />
+      </NavigationContainer>
+    );
+    const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+    const signInWith = (secret: string) => {
+      fireEvent.changeText(screen.getByPlaceholderText("nhap.email@example.com"), locked.email);
+      fireEvent.changeText(screen.getByPlaceholderText("••••••••"), secret);
+      press("Đăng Nhập");
+    };
+    // Someone without the password learns nothing about the lock.
+    signInWith("Wrong-password-1");
+    await screen.findByText(/mật khẩu không/i, {}, SLOW);
+    expect(screen.queryByText(/Đăng nội dung sai/)).toBeNull();
+
+    signInWith(password);
+    await screen.findByText(/Đăng nội dung sai/, {}, SLOW);
+    const ask = async (message: string) => {
+      fireEvent.changeText(screen.getByLabelText("Lời nhắn cho quản trị viên"), message);
+      press("Gửi yêu cầu mở khóa");
+      await screen.findByText(/Đang chờ quản trị viên xử lý/, {}, SLOW);
+      const rows = await waiting();
+      expect(rows).toMatchObject([{ message, user: { id: locked.id } }]);
+      return rows[0].id;
+    };
+    const id = await ask("Tôi đã gỡ nội dung");
+    await office.patch(`/admin/account-unlock-requests/${id}/reject`, { reason: "Vẫn còn một bài" });
+
+    press("Kiểm tra lại");
+    await screen.findByText(/Vẫn còn một bài/, {}, SLOW);
+    await ask("Đã gỡ nốt");
+    await setStatus({ status: 0 });
+    expect(await waiting()).toEqual([]);
+
+    press("Kiểm tra lại");
+    await waitFor(() => expect(useAuthStore.getState().user?.email).toBe(locked.email), SLOW);
+    expect(useAuthStore.getState().isAuthenticated).toBe(true);
   }, 40_000);
 });

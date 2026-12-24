@@ -1,3 +1,5 @@
+import type { AccountLock } from "../types";
+
 const GENERIC_HTTP_PHRASES = new Set([
   "network error",
   "bad request",
@@ -22,6 +24,21 @@ export const isSessionRefused = (error: unknown): boolean => {
   const status = (error as { response?: { status?: number } } | null)?.response
     ?.status;
   return status === 401 || status === 403;
+};
+
+/** No answer or a crash: the server may still have done what was asked. */
+export const isOutcomeUnknown = (error: unknown): boolean => {
+  const status = (error as { response?: { status?: number } } | null)?.response
+    ?.status;
+  return status === undefined || status >= 500;
+};
+
+/** The lock that refused a sign-in, if that was the reason. */
+export const getAccountLock = (error: unknown): AccountLock | undefined => {
+  const data = (
+    error as { response?: { data?: { code?: string; lock?: AccountLock } } } | null
+  )?.response?.data;
+  return data?.code === "AUTH_ACCOUNT_BLOCKED" ? data.lock : undefined;
 };
 
 interface ApiErrorLike {

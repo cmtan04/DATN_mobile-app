@@ -1,6 +1,8 @@
 import { axiosClient } from "@/shared/api/axiosClient";
 import {
+  AskUnlockInput,
   LoginRequest,
+  UnlockRequest,
   RegisterRequest,
   GetOtpRequest,
   VerifyOtpRequest,
@@ -18,6 +20,11 @@ export const authService = {
       ...payload,
       audience: "client",
     });
+    return response.data;
+  },
+
+  askUnlock: async (payload: AskUnlockInput): Promise<UnlockRequest> => {
+    const response = await axiosClient.post<UnlockRequest>("/auth/unlock-requests", payload);
     return response.data;
   },
 

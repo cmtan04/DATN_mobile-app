@@ -24,6 +24,16 @@ describe("mobileMockAdapter", () => {
     expect((await callMock("get", "/notifications/me")).data.unreadCount).toBe(0);
   });
 
+  it("lets the locked sample account ask for unlocking once", async () => {
+    const account = { email: "locked@stayhub.vn", password: "Pass1234" };
+    const lock = () => callMock("post", "/auth/sign-in", account).catch((e) => e.response.data.lock);
+    expect(await lock()).toMatchObject({ unlockRequest: null });
+    const ask = () => callMock("post", "/auth/unlock-requests", { ...account, message: "Xin mở" });
+    expect((await ask()).status).toBe(201);
+    expect(await lock()).toMatchObject({ unlockRequest: { status: "PENDING", message: "Xin mở" } });
+    await expect(ask()).rejects.toMatchObject({ response: { status: 409 } });
+  });
+
   it("returns locations, toggles favourite, creates booking, and submits review", async () => {
     const locs = await callMock("get", "/locations");
     expect(locs.status).toBe(200);

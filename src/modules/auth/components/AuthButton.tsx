@@ -76,6 +76,9 @@ export const AuthButton: React.FC<AuthButtonProps> = ({
         style,
       ]}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: isActionDisabled, busy: loading }}
       disabled={isActionDisabled}
       activeOpacity={0.8}
     >

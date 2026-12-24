@@ -39,6 +39,28 @@ export interface LoginRequest {
   audience?: "client" | "cms";
 }
 
+export interface UnlockRequest {
+  id: number;
+  message: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  rejectReason: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+/** Why a sign-in was refused, with the newest request since the lock. */
+export interface AccountLock {
+  reason: string | null;
+  lockedAt: string | null;
+  unlockRequest: UnlockRequest | null;
+}
+
+export interface AskUnlockInput {
+  email: string;
+  password: string;
+  message: string;
+}
+
 export interface RegisterRequest {
   fullName: string;
   email: string;
