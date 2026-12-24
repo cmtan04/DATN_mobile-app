@@ -14,7 +14,7 @@ import { useAuthStore } from "@/shared/stores/authStore";
 const FIRST_RETRY_MS = 5_000;
 const MAX_RETRY_MS = 60_000;
 
-/** Refreshes notifications, bookings and questions as soon as the server reports something new. */
+/** Refreshes the account, notifications, bookings and questions as soon as the server reports something new. */
 export const useNotificationStream = (): void => {
   const queryClient = useQueryClient();
   const userId = useAuthStore((s) =>
@@ -28,8 +28,20 @@ export const useNotificationStream = (): void => {
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
     let attempt = 0;
+    let accountRequest = 0;
+
+    // An admin may have approved, rejected or removed the owner role.
+    const refreshAccount = async () => {
+      const current = ++accountRequest;
+      const before = useAuthStore.getState().user;
+      const user = await userService.getMe().catch(() => null);
+      // Skip an answer older than a newer request, a profile edit or a logout.
+      if (!user || current !== accountRequest) return;
+      if (useAuthStore.getState().user === before) useAuthStore.getState().setUser(user);
+    };
 
     const refresh = () => {
+      void refreshAccount();
       for (const queryKey of [
         userKeys.notificationsRoot(),
         bookingKeys.myBookingsRoot(),
