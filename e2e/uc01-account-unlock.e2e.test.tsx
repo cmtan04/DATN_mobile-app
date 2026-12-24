@@ -114,6 +114,7 @@ describe("UC-01.1: a locked account asks for unlocking at sign-in", () => {
     expect(post.mock.calls.slice(1)).toEqual([
       ["/auth/unlock-requests", { email: "khach@example.com", password: "Pass1234", message: "Tôi đã sửa" }],
     ]);
+    expect(JSON.stringify(getMockSecureStoreSnapshot())).not.toContain("Pass1234");
     expect(client.getMutationCache().getAll()).toEqual([]);
   });
 
@@ -142,6 +143,19 @@ describe("UC-01.1: a locked account asks for unlocking at sign-in", () => {
     ask("Xin mở");
     expect(await screen.findByText(text)).toBeTruthy();
     expect(box()!.props.value).toBe("Xin mở");
+  });
+
+  it("does not offer again a message that was sent without an answer", async () => {
+    await signInLocked();
+    post.mockRejectedValueOnce(new AxiosError("Network Error"));
+    ask("Xin mở");
+    await screen.findByText(/Chưa rõ kết quả/);
+    for (const unlockRequest of [request, { ...request, status: "REJECTED", rejectReason: "Chưa đủ" }]) {
+      post.mockRejectedValueOnce(locked({ unlockRequest }));
+      press("Kiểm tra lại");
+      await screen.findByText(unlockRequest.rejectReason ? /Chưa đủ/ : /Đang chờ quản trị viên/);
+    }
+    expect(box()!.props.value).toBe("");
   });
 
   it("allows nothing else while sending or checking", async () => {

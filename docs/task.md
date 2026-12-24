@@ -1,7 +1,7 @@
 # Session Handoff Task Checklist — `mobile-app`
 
-- **Updated**: `2026-12-23`
-- **Branch**: `008-availability-calendar` (off `origin/develop`)
+- **Updated**: `2026-12-24`
+- **Branch**: `010-account-unlock-request` (off `origin/develop`)
 - **Working Tree Note**: Pre-existing booking/payment WIP committed cleanly at `fd43bf3`; Jest + `jest-expo` + RNTL harness & unit/mocked E2E/live full-stack HTTP E2E verified for `UC-01`–`UC-06`; `axiosClient.ts` reads `EXPO_PUBLIC_API_URL`.
 - **Audit Doc**: [usecase-audit.md](file:///d:/DATN/CODE/mobile-app/docs/usecase-audit.md) (`24 PASS / 0 PARTIAL / 0 MISMATCH / 0 MISSING / 22 N/A`; **100% of 24 Mobile UCs PASS!**)
 - **Gap Doc**: [gap-analysis.md](file:///d:/DATN/CODE/mobile-app/docs/gap-analysis.md)
@@ -79,3 +79,9 @@
 - [x] **Mark all notifications as read** (`2026-12-24`, spec [009-mark-all-read](../specs/009-mark-all-read/spec.md); needs `be-datn` spec 020, release that first)
   - One button above the list, for older pages too. The badge on Home follows.
   - Verified: typecheck `0`, unit `338/338`, mocked E2E `19/19`, live `uc02` `2/2` with 130 notifications on a temporary schema. Independent review: 0 blockers, 5 suggestions, four done. Not seen on a device.
+- [x] **Unlock requests of locked accounts** (`2026-12-24`, spec [010-account-unlock-request](../specs/010-account-unlock-request/spec.md); needs `be-datn` spec 023 and its migration `1798934400000-account-unlock-request`) -> UC-01.1 `[PASS]`
+  - A locked person sees the reason on the sign-in screen and asks for unlocking there. The password stays in memory only; the sign-in mutation no longer keeps it in its cache. Until the migration has run, the sign-in looks as before.
+  - Sample data: sign in as `locked@stayhub.vn`.
+  - Verified: typecheck `0`, unit and mocked E2E `385/385`, live `uc07` `8/8` on a temporary schema. Independent review: 0 blockers, 3 suggestions, all fixed (not reviewed again).
+  - Seen on the Android emulator with sample data: signing in, the reason, sending a message, the waiting state.
+  - Not checked: a real phone, a real email.

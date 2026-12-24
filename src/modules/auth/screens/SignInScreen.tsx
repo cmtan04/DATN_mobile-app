@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   },
   errorBannerText: {
     ...theme.typography.caption,
-    color: theme.colors.danger,
+    color: theme.colors.foreground,
     fontWeight: "500",
   },
   verifyShortcutBtn: {
