@@ -49,6 +49,7 @@ describe("useNotificationStream", () => {
   let queryClient: QueryClient;
   let refreshed: string[];
   let changeAppState: (state: string) => void;
+  let getMe: jest.SpiedFunction<typeof userService.getMe>;
 
   const flush = (ms = 0) => act(() => jest.advanceTimersByTimeAsync(ms));
   const signIn = (id: number | null) =>
@@ -80,6 +81,8 @@ describe("useNotificationStream", () => {
       refreshed.push((filters?.queryKey ?? []).join("/"));
     });
     jest.spyOn(secureStorage, "getAccessToken").mockResolvedValue("a+b");
+    jest.spyOn(secureStorage, "setUser").mockResolvedValue(undefined);
+    getMe = jest.spyOn(userService, "getMe").mockRejectedValue(new Error("offline"));
     jest.spyOn(AppState, "addEventListener").mockImplementation((_type, handler) => {
       changeAppState = handler as never;
       return { remove: jest.fn() } as never;
@@ -114,6 +117,46 @@ describe("useNotificationStream", () => {
     await show();
     last().emit("open");
     expect(refreshed).toContain("user/notifications");
+  });
+
+  it("shows the new role as soon as the owner application is approved", async () => {
+    await show();
+    getMe.mockResolvedValue({ id: 7, userRole: 1, ownerRequestStatus: 2 } as never);
+    last().emit("message", { data: JSON.stringify({ id: 1, userId: 7 }) });
+    await flush();
+    expect(useAuthStore.getState().user).toMatchObject({ userRole: 1, ownerRequestStatus: 2 });
+    expect(mockSources).toHaveLength(1);
+  });
+
+  it("keeps the newest account data when answers arrive late or after logout", async () => {
+    await show();
+    const answers: ((user: unknown) => void)[] = [];
+    getMe.mockImplementation(() => new Promise((resolve) => answers.push(resolve as never)));
+    last().emit("open");
+    last().emit("message", { data: JSON.stringify({ id: 1, userId: 7 }) });
+    answers[1]({ id: 7, ownerRequestStatus: 2 });
+    await flush();
+    answers[0]({ id: 7, ownerRequestStatus: 1 });
+    await flush();
+    expect(useAuthStore.getState().user?.ownerRequestStatus).toBe(2);
+
+    last().emit("open");
+    signIn(null);
+    answers[2]({ id: 7 });
+    await flush();
+    expect(useAuthStore.getState().user).toBeNull();
+  });
+
+  it("does not undo a profile change saved while the account was loading", async () => {
+    await show();
+    let answer: (user: unknown) => void = () => undefined;
+    getMe.mockReturnValue(new Promise((resolve) => (answer = resolve as never)));
+    last().emit("open");
+    const edited = { id: 7, profile: { fullName: "New" } } as never;
+    act(() => useAuthStore.setState({ user: edited }));
+    answer({ id: 7, profile: { fullName: "Old" } });
+    await flush();
+    expect(useAuthStore.getState().user).toBe(edited);
   });
 
   it("does not connect for guests or in mock mode", async () => {
