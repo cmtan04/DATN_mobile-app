@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
+import axios from "axios";
 import {
+  KeyboardAvoidingView,
   View,
   Text,
   StyleSheet,
@@ -10,11 +12,22 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthStackParamList } from "@/app/navigation/types";
 import { theme } from "@/app/theme";
-import { extractApiErrorMessage } from "@/shared/utils/apiError";
+import type { AccountLock, LoginRequest } from "@/shared/types";
+import {
+  extractApiErrorMessage,
+  getAccountLock,
+  isOutcomeUnknown,
+} from "@/shared/utils/apiError";
 import { isValidEmail } from "@/shared/utils/authValidation";
 import { AuthInput } from "../components/AuthInput";
 import { AuthButton } from "../components/AuthButton";
+import { BlockedAccount } from "../components/BlockedAccount";
 import { useLoginMutation } from "../hooks/useAuthMutations";
+
+/** The account was not judged, so what was known of it still holds. */
+const isUnanswered = (error: unknown): boolean =>
+  axios.isAxiosError(error) &&
+  (isOutcomeUnknown(error) || error.response?.status === 429);
 
 type Props = NativeStackScreenProps<AuthStackParamList, "SignIn">;
 
@@ -25,6 +38,12 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [generalError, setGeneralError] = useState("");
+  // In memory only: asking for unlocking needs the password again.
+  const [blocked, setBlocked] = useState<{
+    credentials: LoginRequest;
+    lock: AccountLock;
+    isStillLocked: boolean;
+  }>();
 
   useEffect(() => {
     if (route?.params?.email) {
@@ -62,14 +81,13 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
 
   const handleSignIn = () => {
     if (!validate()) return;
+    signIn({ email: email.trim(), password, rememberMe, audience: "client" });
+  };
 
+  const signIn = (credentials: LoginRequest) => {
+    setGeneralError("");
     loginMutation.mutate(
-      {
-        email: email.trim(),
-        password,
-        rememberMe,
-        audience: "client",
-      },
+      credentials,
       {
         onSuccess: () => {
           // Leaves every auth screen at once: the one below may be OTP or sign-up
@@ -77,6 +95,13 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
           if (app?.canGoBack()) app.goBack();
         },
         onError: (error: unknown) => {
+          const lock = getAccountLock(error);
+          if (lock) {
+            setPassword("");
+            setBlocked({ credentials, lock, isStillLocked: Boolean(blocked) });
+            return;
+          }
+          if (blocked && !isUnanswered(error)) setBlocked(undefined);
           setGeneralError(
             extractApiErrorMessage(
               error,
@@ -84,11 +109,14 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
             )
           );
         },
+        // Its cache would keep the password.
+        onSettled: () => loginMutation.reset(),
       }
     );
   };
 
   const showVerifyShortcut =
+    !blocked &&
     Boolean(generalError) &&
     /xác thực|chưa xác nhận|unverified|not verified|verify/i.test(
       generalError
@@ -96,7 +124,7 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
     isValidEmail(email);
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
         keyboardShouldPersistTaps="handled"
@@ -106,14 +134,21 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.logoBadge}>
             <Ionicons name="home" size={28} color={theme.colors.surface} />
           </View>
-          <Text style={styles.title}>Chào mừng trở lại!</Text>
-          <Text style={styles.subtitle}>
-            Đăng nhập để khám phá hàng ngàn homestay và ưu đãi tuyệt vời.
+          <Text style={styles.title}>
+            {blocked ? "Đăng nhập" : "Chào mừng trở lại!"}
           </Text>
+          {!blocked && (
+            <Text style={styles.subtitle}>
+              Đăng nhập để khám phá hàng ngàn homestay và ưu đãi tuyệt vời.
+            </Text>
+          )}
         </View>
 
         {Boolean(generalError) && (
-          <View style={styles.errorBanner}>
+          <View
+            accessibilityLiveRegion="polite"
+            style={styles.errorBanner}
+          >
             <Ionicons
               name="alert-circle-outline"
               size={18}
@@ -144,100 +179,134 @@ export const SignInScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>
         )}
 
-        <View style={styles.formContainer}>
-          <AuthInput
-            label="Địa chỉ Email"
-            iconName="mail-outline"
-            placeholder="nhap.email@example.com"
-            value={email}
-            onChangeText={(text) => {
-              setEmail(text);
-              if (emailError) setEmailError("");
-            }}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            error={emailError}
-          />
-
-          <AuthInput
-            label="Mật khẩu"
-            iconName="lock-closed-outline"
-            placeholder="••••••••"
-            value={password}
-            onChangeText={(text) => {
-              setPassword(text);
-              if (passwordError) setPasswordError("");
-            }}
-            isPassword={true}
-            autoCapitalize="none"
-            error={passwordError}
-          />
-
-          <View style={styles.optionsRow}>
-            <TouchableOpacity
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: rememberMe }}
-              hitSlop={{ top: 12, bottom: 12 }}
-              style={styles.rememberRow}
-              onPress={() => setRememberMe(!rememberMe)}
-              activeOpacity={0.7}
-            >
-              <Ionicons
-                name={rememberMe ? "checkbox" : "square-outline"}
-                size={20}
-                color={
-                  rememberMe
-                    ? theme.colors.primary
-                    : theme.colors.mutedForeground
-                }
+        {blocked ? (
+          <>
+            {blocked.isStillLocked && !generalError && (
+              <Text accessibilityLiveRegion="polite" style={styles.stillLocked}>
+                Tài khoản vẫn đang bị khóa.
+              </Text>
+            )}
+            <BlockedAccount
+              credentials={blocked.credentials}
+              lock={blocked.lock}
+              isChecking={loginMutation.isPending}
+              onAsk={() => {
+                setGeneralError("");
+                setBlocked({ ...blocked, isStillLocked: false });
+              }}
+              onAsked={(unlockRequest) =>
+                setBlocked({
+                  ...blocked,
+                  lock: { ...blocked.lock, unlockRequest },
+                  isStillLocked: false,
+                })
+              }
+              onCheck={() => signIn(blocked.credentials)}
+              onLeave={() => {
+                setGeneralError("");
+                setEmail("");
+                setBlocked(undefined);
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <View style={styles.formContainer}>
+              <AuthInput
+                label="Địa chỉ Email"
+                iconName="mail-outline"
+                placeholder="nhap.email@example.com"
+                value={email}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  if (emailError) setEmailError("");
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                error={emailError}
               />
-              <Text style={styles.rememberText}>Ghi nhớ đăng nhập</Text>
-            </TouchableOpacity>
 
-            <TouchableOpacity
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={() => navigation.navigate("ForgotPassword")}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.forgotText}>Quên mật khẩu?</Text>
-            </TouchableOpacity>
-          </View>
+              <AuthInput
+                label="Mật khẩu"
+                iconName="lock-closed-outline"
+                placeholder="••••••••"
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  if (passwordError) setPasswordError("");
+                }}
+                isPassword={true}
+                autoCapitalize="none"
+                error={passwordError}
+              />
 
-          <AuthButton
-            title="Đăng Nhập"
-            onPress={handleSignIn}
-            loading={loginMutation.isPending}
-            style={styles.signInButton}
-          />
-        </View>
+              <View style={styles.optionsRow}>
+                <TouchableOpacity
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: rememberMe }}
+                  hitSlop={{ top: 12, bottom: 12 }}
+                  style={styles.rememberRow}
+                  onPress={() => setRememberMe(!rememberMe)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={rememberMe ? "checkbox" : "square-outline"}
+                    size={20}
+                    color={
+                      rememberMe
+                        ? theme.colors.primary
+                        : theme.colors.mutedForeground
+                    }
+                  />
+                  <Text style={styles.rememberText}>Ghi nhớ đăng nhập</Text>
+                </TouchableOpacity>
 
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Chưa có tài khoản?</Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={() => navigation.navigate("SignUp")}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.signUpLink}> Đăng ký ngay</Text>
-          </TouchableOpacity>
-        </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  hitSlop={12}
+                  onPress={() => navigation.navigate("ForgotPassword")}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.forgotText}>Quên mật khẩu?</Text>
+                </TouchableOpacity>
+              </View>
 
-        <View style={styles.ownerFooter}>
-          <Text style={styles.footerText}>Bạn là đối tác?</Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            hitSlop={12}
-            onPress={() => navigation.navigate("OwnerRegister")}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.ownerLink}> Đăng ký Chủ nhà ngay</Text>
-          </TouchableOpacity>
-        </View>
+              <AuthButton
+                title="Đăng Nhập"
+                onPress={handleSignIn}
+                loading={loginMutation.isPending}
+                style={styles.signInButton}
+              />
+            </View>
+
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>Chưa có tài khoản?</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => navigation.navigate("SignUp")}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.signUpLink}> Đăng ký ngay</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.ownerFooter}>
+              <Text style={styles.footerText}>Bạn là đối tác?</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => navigation.navigate("OwnerRegister")}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.ownerLink}> Đăng ký Chủ nhà ngay</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -308,6 +377,12 @@ const styles = StyleSheet.create({
     color: theme.colors.primary,
     fontWeight: "700",
     textDecorationLine: "underline",
+  },
+  stillLocked: {
+    ...theme.typography.body,
+    color: theme.colors.foreground,
+    textAlign: "center",
+    marginBottom: theme.spacing.sm,
   },
   formContainer: {
     width: "100%",

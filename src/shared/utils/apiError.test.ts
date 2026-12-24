@@ -1,5 +1,5 @@
 import { describe, it, expect } from "@jest/globals";
-import { extractApiErrorMessage } from "./apiError";
+import { extractApiErrorMessage, getAccountLock } from "./apiError";
 
 describe("extractApiErrorMessage", () => {
   it("extracts array messages from NestJS API errors", () => {
@@ -38,5 +38,14 @@ describe("extractApiErrorMessage", () => {
     expect(
       extractApiErrorMessage({ code: "ECONNABORTED", message: "timeout of 15000ms exceeded" }, "Fallback")
     ).toContain("Hết thời gian kết nối");
+  });
+
+  it("reads the lock only from a blocked account", () => {
+    const lock = { reason: "Spam", lockedAt: null, unlockRequest: null };
+    const refusal = (data: object) => ({ response: { status: 401, data } });
+    expect(getAccountLock(refusal({ code: "AUTH_ACCOUNT_BLOCKED", lock }))).toEqual(lock);
+    expect(getAccountLock(refusal({ code: "AUTH_ACCOUNT_BLOCKED" }))).toBeUndefined();
+    expect(getAccountLock(refusal({ code: "AUTH_INVALID_CREDENTIALS", lock }))).toBeUndefined();
+    expect(getAccountLock(new Error("Network Error"))).toBeUndefined();
   });
 });
