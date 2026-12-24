@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { theme } from "@/app/theme";
 import type { AccountLock, LoginRequest, UnlockRequest } from "@/shared/types";
@@ -33,6 +33,13 @@ export const BlockedAccount: React.FC<BlockedAccountProps> = ({
   const [isSending, setIsSending] = useState(false);
   const isSent = useRef(false);
 
+  const request = lock.unlockRequest;
+  const isWaiting = request?.status === "PENDING";
+  // It arrived even if the answer was lost, so do not offer it again.
+  useEffect(() => {
+    if (isWaiting) setMessage("");
+  }, [isWaiting]);
+
   // Not a mutation: its cache would hold the password after leaving the screen.
   const ask = async () => {
     if (isSent.current) return;
@@ -48,7 +55,6 @@ export const BlockedAccount: React.FC<BlockedAccountProps> = ({
     try {
       const { email, password } = credentials;
       onAsked(await authService.askUnlock({ email, password, message: text }));
-      setMessage("");
     } catch (failure) {
       setError(
         isOutcomeUnknown(failure)
@@ -61,7 +67,6 @@ export const BlockedAccount: React.FC<BlockedAccountProps> = ({
     }
   };
 
-  const request = lock.unlockRequest;
   const lockedAt = formatVnDateTime(lock.lockedAt);
 
   return (
@@ -77,7 +82,7 @@ export const BlockedAccount: React.FC<BlockedAccountProps> = ({
         <Text style={styles.text}>Lý do: {lock.reason || "Không có lý do được lưu"}</Text>
       </View>
 
-      {request?.status === "PENDING" ? (
+      {isWaiting ? (
         <View
           accessibilityLiveRegion="polite"
           style={[styles.notice, { borderLeftColor: theme.colors.primary }]}
