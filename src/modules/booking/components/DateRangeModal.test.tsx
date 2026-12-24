@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import React from "react";
 import { Modal } from "react-native";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { bookingService } from "../services/bookingService";
 import { DateRangeModal } from "./DateRangeModal";
 
-it("closes with the Android Back button", () => {
+it("closes with the Android Back button", async () => {
   const onClose = jest.fn();
   render(
     <DateRangeModal
@@ -18,7 +18,7 @@ it("closes with the Android Back button", () => {
     />
   );
   screen.UNSAFE_getByType(Modal).props.onRequestClose?.({} as never);
-  expect(onClose).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 });
 
 it("reads out full dates and moves between months", () => {

@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from "react";
 import {
-  Modal,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { theme } from "@/app/theme";
+import { SheetModal } from "@/shared/components/SheetModal";
 import {
   addDays,
   calculateNights,
@@ -147,14 +146,9 @@ const DateRangeSheet: React.FC<DateRangeSheetProps> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <SafeAreaView style={styles.sheet} edges={["bottom"]}>
+    <SheetModal visible={visible} onClose={onClose} style={styles.sheet}>
+      {(close) => (
+        <>
           <View style={styles.header}>
             <Text style={styles.title}>
               {singleDay ? "Chọn ngày thuê" : "Chọn ngày nhận & trả phòng"}
@@ -162,7 +156,7 @@ const DateRangeSheet: React.FC<DateRangeSheetProps> = ({
             <TouchableOpacity
               testID="date-range-close"
               accessibilityLabel="Đóng"
-              onPress={onClose}
+              onPress={close}
               hitSlop={10}
             >
               <Ionicons name="close" size={24} color={theme.colors.foreground} />
@@ -293,24 +287,14 @@ const DateRangeSheet: React.FC<DateRangeSheetProps> = ({
               {singleDay ? "Xác nhận" : `Xác nhận (${nights} đêm)`}
             </Text>
           </TouchableOpacity>
-        </SafeAreaView>
-      </View>
-    </Modal>
+        </>
+      )}
+    </SheetModal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    backgroundColor: theme.colors.surface,
-    borderTopLeftRadius: theme.radius.xl,
-    borderTopRightRadius: theme.radius.xl,
-    padding: theme.spacing.lg,
-  },
+  sheet: { padding: theme.spacing.lg },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
